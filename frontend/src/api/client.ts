@@ -1,0 +1,232 @@
+export interface UserProfile {
+  id: string;
+  username: string;
+  profile_pic: string | null;
+  weight_unit: "kg" | "lbs";
+  auto_sync_webhook: boolean;
+  available_equipment: string[];
+  max_swaps_per_exercise: number;
+  last_synced_at: string | null;
+  is_demo: boolean;
+}
+
+export interface MeResponse {
+  authenticated: boolean;
+  oauth_configured: boolean;
+  user: UserProfile | null;
+}
+
+export interface CalibratedSwap {
+  backup_template_id: string;
+  backup_title: string;
+  backup_equipment: string;
+  backup_pattern: string;
+  tier: "direct" | "estimated" | "uncalibrated" | "custom";
+  recommended_weight_kg: number | null;
+  display_weight: number | null;
+  unit: string;
+  per_hand: boolean;
+  rep_range_label: string;
+  confidence_label: string;
+  explanation: string;
+  score: number;
+  reasons: string[];
+  is_pinned: boolean;
+}
+
+export interface NoteDiff {
+  exercise_template_id: string;
+  exercise_title: string;
+  existing_note_id: string | null;
+  before: string;
+  after: string;
+  action: "create" | "update" | "unchanged" | "delete";
+  user_note_preserved: boolean;
+}
+
+export interface RoutineExerciseItem {
+  exercise_template_id: string;
+  title: string;
+  equipment: string;
+  primary_muscle: string;
+  pattern: string;
+  rep_range_label: string;
+  set_count: number;
+  primary_last_logged: {
+    weight_kg: number;
+    reps: number;
+    days_ago: number;
+  } | null;
+  swaps: CalibratedSwap[];
+  alternatives: CalibratedSwap[];
+  excluded_ids: string[];
+  note_diff: NoteDiff;
+}
+
+export interface RoutineSummary {
+  routine_id: string;
+  folder_id: number | null;
+  title: string;
+  exercises: RoutineExerciseItem[];
+}
+
+export interface OutagePreset {
+  label: string;
+  description: string;
+  unavailable: string[];
+}
+
+export interface DashboardResponse {
+  routines: RoutineSummary[];
+  note_diffs: NoteDiff[];
+  pending_note_changes: number;
+  stats: {
+    routine_count: number;
+    tracked_exercises: number;
+    catalog_size: number;
+    pinned_notes_count: number;
+  };
+  outage_presets: Record<string, OutagePreset>;
+  all_equipment: string[];
+}
+
+export interface ForkPreviewItem {
+  original_template_id: string;
+  original_title: string;
+  original_equipment: string;
+  replaced: boolean;
+  final_template_id: string;
+  final_title: string;
+  final_equipment: string;
+  rest_seconds: number;
+  sets: Array<{ type: string; weight_kg: number | null; reps: number | null }>;
+  swap: CalibratedSwap | null;
+  note: string;
+}
+
+export interface ForkPreviewResponse {
+  title: string;
+  replaced_count: number;
+  total_count: number;
+  items: ForkPreviewItem[];
+}
+
+export interface WebhookLogItem {
+  id: number;
+  workout_id: string;
+  event_type: string;
+  status: string;
+  detail: string;
+  received_at: string;
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const resp = await fetch(path, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+  if (!resp.ok) {
+    let detail = `Request failed (${resp.status})`;
+    try {
+      const data = await resp.json();
+      if (data?.detail) detail = String(data.detail);
+    } catch {
+      // Ignore non-JSON error responses.
+    }
+    throw new Error(detail);
+  }
+  return resp.json() as Promise<T>;
+}
+
+export const api = {
+  getMe: () => apiFetch<MeResponse>("/api/me"),
+  enterDemo: () => apiFetch<{ ok: boolean }>("/api/demo/enter", { method: "POST" }),
+  resetDemo: () => apiFetch<{ ok: boolean }>("/api/demo/reset", { method: "POST" }),
+  syncHevy: (full = false) =>
+    apiFetch<{ ok: boolean; demo: boolean; counts: Record<string, number> }>(
+      `/api/sync?full=${full}`,
+      { method: "POST" },
+    ),
+  getDashboard: () => apiFetch<DashboardResponse>("/api/dashboard"),
+  overrideSwap: (payload: {
+    primary_template_id: string;
+    backup_template_id: string;
+    action: "pin" | "exclude" | "custom_weight" | "reset_primary";
+    custom_weight_kg?: number | null;
+    custom_rep_range?: string | null;
+  }) =>
+    apiFetch<{ ok: boolean }>("/api/swaps/override", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  syncNotes: (template_ids?: string[]) =>
+    apiFetch<{ created: number; updated: number; deleted: number; errors: Array<{ exercise_title: string; error: string }> }>(
+      "/api/notes/sync",
+      {
+        method: "POST",
+        body: JSON.stringify({ template_ids: template_ids ?? null }),
+      },
+    ),
+  cleanNotes: () =>
+    apiFetch<{ updated: number; deleted: number; errors: Array<{ note_id: string; error: string }> }>(
+      "/api/notes/clean",
+      { method: "POST" },
+    ),
+  forkPreview: (payload: {
+    routine_id: string;
+    unavailable_equipment: string[];
+    custom_title?: string;
+  }) =>
+    apiFetch<ForkPreviewResponse>("/api/fork/preview", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  forkPush: (payload: {
+    routine_id: string;
+    unavailable_equipment: string[];
+    custom_title?: string;
+  }) =>
+    apiFetch<{ routine_id: string; folder_title: string; title: string; demo_mode: boolean }>(
+      "/api/fork/push",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+  updateSettings: (payload: {
+    weight_unit?: "kg" | "lbs";
+    available_equipment?: string[];
+    max_swaps_per_exercise?: number;
+    auto_sync_webhook?: boolean;
+  }) =>
+    apiFetch<{ ok: boolean }>("/api/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  getWebhookLogs: () => apiFetch<{ logs: WebhookLogItem[] }>("/api/webhooks/logs"),
+  deleteAccount: (clean_hevy_notes: boolean) =>
+    apiFetch<{ ok: boolean }>("/api/account", {
+      method: "DELETE",
+      body: JSON.stringify({ clean_hevy_notes }),
+    }),
+};
+
+export function formatEquipment(eq: string): string {
+  if (eq === "none") return "Bodyweight";
+  return eq
+    .split("_")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ");
+}
+
+export function formatSwapWeight(swap: CalibratedSwap): string {
+  if (swap.display_weight === null) {
+    return swap.confidence_label === "bodyweight" ? "Bodyweight" : "Start light";
+  }
+  const suffix = swap.per_hand ? "/ea" : "";
+  return `~${swap.display_weight} ${swap.unit}${suffix}`;
+}
