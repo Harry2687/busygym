@@ -1,21 +1,96 @@
 @import "tailwindcss";
 
-@theme {
-  --color-hevy-bg: #0A0A0A;
-  --color-hevy-surface: #161618;
-  --color-hevy-elevated: #1E1E22;
-  --color-hevy-border: #2A2A2E;
-  --color-hevy-blue: #1780EA;
-  --color-hevy-blue-hover: #2B8FF5;
+:root {
+  color-scheme: light;
+  --hevy-canvas: #F7F8FA;
+  --hevy-surface: #FFFFFF;
+  --hevy-surface-raised: #FFFFFF;
+  --hevy-subtle: #F1F2F5;
+  --hevy-hover: #E7E9EE;
+  --hevy-inset: #F6F7F9;
+  --hevy-border: #E8EAEE;
+  --hevy-divider: #F0F1F4;
+  --hevy-text: #141517;
+  --hevy-text-secondary: #6E7480;
+  --hevy-text-muted: #989EA8;
+  --hevy-blue: #1D82F5;
+  --hevy-blue-hover: #1473E0;
+  --hevy-blue-soft: #EEF6FF;
+  --hevy-blue-soft-border: #CFE5FF;
+  --hevy-success-bg: #ECFDF3;
+  --hevy-success-text: #067647;
+  --hevy-danger-bg: #FEF2F2;
+  --hevy-danger-border: #FECACA;
+  --hevy-danger-text: #DC2626;
+  --hevy-warn-bg: #FFFBEB;
+  --hevy-warn-border: #FDE68A;
+  --hevy-warn-text: #B45309;
+  --hevy-glass-bg: rgba(255, 255, 255, 0.88);
+  --hevy-glass-border: rgba(20, 21, 23, 0.08);
+  --hevy-glass-active: rgba(29, 130, 245, 0.1);
+  --hevy-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.03);
+  --hevy-shadow-float: 0 10px 28px rgba(16, 24, 40, 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --hevy-canvas: #000000;
+  --hevy-surface: #1C1C1E;
+  --hevy-surface-raised: #242426;
+  --hevy-subtle: #2C2C2E;
+  --hevy-hover: #363639;
+  --hevy-inset: #121214;
+  --hevy-border: #2C2C2E;
+  --hevy-divider: #262629;
+  --hevy-text: #FFFFFF;
+  --hevy-text-secondary: #8E8E93;
+  --hevy-text-muted: #636366;
+  --hevy-blue: #0A84FF;
+  --hevy-blue-hover: #2B95FF;
+  --hevy-blue-soft: rgba(10, 132, 255, 0.16);
+  --hevy-blue-soft-border: rgba(10, 132, 255, 0.34);
+  --hevy-success-bg: rgba(48, 209, 88, 0.15);
+  --hevy-success-text: #32D74B;
+  --hevy-danger-bg: rgba(255, 69, 58, 0.15);
+  --hevy-danger-border: rgba(255, 69, 58, 0.35);
+  --hevy-danger-text: #FF6961;
+  --hevy-warn-bg: rgba(255, 214, 10, 0.13);
+  --hevy-warn-border: rgba(255, 214, 10, 0.3);
+  --hevy-warn-text: #FFD60A;
+  --hevy-glass-bg: rgba(28, 28, 30, 0.84);
+  --hevy-glass-border: rgba(255, 255, 255, 0.12);
+  --hevy-glass-active: rgba(255, 255, 255, 0.1);
+  --hevy-shadow-card: none;
+  --hevy-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
+  html,
   body {
-    background-color: #0A0A0A;
-    color: #FFFFFF;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background-color: var(--hevy-canvas);
+    color: var(--hevy-text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
+
+  ::selection {
+    background-color: var(--hevy-blue-soft);
+    color: var(--hevy-blue);
+  }
+}
+
+.hevy-card {
+  background-color: var(--hevy-surface);
+  border: 1px solid var(--hevy-border);
+  box-shadow: var(--hevy-shadow-card);
+}
+
+.hevy-glass-nav {
+  background-color: var(--hevy-glass-bg);
+  border: 1px solid var(--hevy-glass-border);
+  box-shadow: var(--hevy-shadow-float);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .tabular-nums {
