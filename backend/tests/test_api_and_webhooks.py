@@ -1,0 +1,103 @@
+import hashlib
+import hmac
+import json
+
+from fastapi.testclient import TestClient
+
+from app.api.webhooks import verify_hevy_signature
+from app.config import get_settings
+from app.main import create_app
+
+
+def test_webhook_hmac_verification():
+    secret = "test_secret_123"
+    body = json.dumps({"type": "workout.created", "workoutId": "w1", "userId": "u1"}).encode()
+    valid_sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+    assert verify_hevy_signature(body, valid_sig, secret) is True
+    assert verify_hevy_signature(body + b" ", valid_sig, secret) is False
+    assert verify_hevy_signature(body, "sha256=deadbeef", secret) is False
+    assert verify_hevy_signature(body, None, secret) is False
+
+
+def test_demo_end_to_end_flow_and_webhook_endpoint():
+    app = create_app()
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+
+        # Enter Demo Mode
+        resp = client.post("/api/demo/enter")
+        assert resp.status_code == 200
+
+        me = client.get("/api/me").json()
+        assert me["authenticated"] is True
+        assert me["user"]["is_demo"] is True
+
+        dash = client.get("/api/dashboard").json()
+        assert len(dash["routines"]) >= 3
+        assert dash["pending_note_changes"] > 0
+
+        # Verify Bench Press personal note is preserved in diff
+        bench_diff = next(
+            d for d in dash["note_diffs"] if d["exercise_template_id"] == "tpl_bench_bb"
+        )
+        assert "Retract scapula" in bench_diff["before"]
+        assert "Retract scapula" in bench_diff["after"]
+        assert "--- BusyGym Swaps ---" in bench_diff["after"]
+        assert bench_diff["user_note_preserved"] is True
+
+        # Sync notes in Demo Mode
+        sync_res = client.post("/api/notes/sync", json={"template_ids": ["tpl_bench_bb"]}).json()
+        assert sync_res["updated"] == 1
+        assert sync_res["errors"] == []
+
+        # Clean notes restores personal note verbatim
+        clean_res = client.post("/api/notes/clean").json()
+        assert clean_res["updated"] == 1
+        dash_after_clean = client.get("/api/dashboard").json()
+        bench_after = next(
+            d for d in dash_after_clean["note_diffs"] if d["exercise_template_id"] == "tpl_bench_bb"
+        )
+        assert bench_after["before"] == "Retract scapula, 1s pause on chest. Pinky on inner ring."
+
+        # Preview & push Equipment-Outage Routine Fork
+        fork_prev = client.post(
+            "/api/fork/preview",
+            json={
+                "routine_id": "demo_routine_push",
+                "unavailable_equipment": ["barbell", "cable"],
+            },
+        ).json()
+        assert fork_prev["replaced_count"] >= 3
+
+        fork_push = client.post(
+            "/api/fork/push",
+            json={
+                "routine_id": "demo_routine_push",
+                "unavailable_equipment": ["barbell"],
+            },
+        ).json()
+        assert fork_push["folder_title"] == "BusyGym Backups"
+
+        # Webhook rejects invalid signature with 401
+        bad_wh = client.post(
+            "/api/webhooks/hevy",
+            content=b'{"type":"workout.created","userId":"u1","workoutId":"w1"}',
+            headers={"Hevy-Signature": "sha256=invalid"},
+        )
+        assert bad_wh.status_code == 401
+
+        # Valid signature returns exact HTTP 200 if client secret is configured
+        settings = get_settings()
+        if settings.hevy_client_secret:
+            raw = b'{"type":"workout.created","userId":"unknown_test","workoutId":"w_test"}'
+            sig = (
+                "sha256="
+                + hmac.new(settings.hevy_client_secret.encode(), raw, hashlib.sha256).hexdigest()
+            )
+            ok_wh = client.post(
+                "/api/webhooks/hevy",
+                content=raw,
+                headers={"Hevy-Signature": sig},
+            )
+            assert ok_wh.status_code == 200

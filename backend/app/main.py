@@ -1,0 +1,55 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.routes import router as api_router
+from app.api.webhooks import router as webhooks_router
+from app.config import REPO_ROOT, get_settings
+from app.db.session import init_db
+from app.hevy.oauth import router as auth_router
+
+FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title="BusyGym for Hevy", version="0.1.0", lifespan=lifespan)
+
+    if not settings.is_production:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[settings.frontend_url, "http://localhost:5173", "http://127.0.0.1:5173"],
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    app.include_router(auth_router)
+    app.include_router(api_router)
+    app.include_router(webhooks_router)
+
+    if FRONTEND_DIST.exists():
+        assets_dir = FRONTEND_DIST / "assets"
+        if assets_dir.exists():
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+        @app.get("/{full_path:path}")
+        def serve_spa(full_path: str):
+            candidate = FRONTEND_DIST / full_path
+            if full_path and candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(FRONTEND_DIST / "index.html")
+
+    return app
+
+
+app = create_app()
