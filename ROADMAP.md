@@ -31,8 +31,8 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 
 ### 2. Product Polish & Judge-Proofing
 - [ ] **Real-gym UX refinements:** Capture any friction noticed while using BusyGym between sets and tune swap rankings/weights as needed.
-- [ ] **Custom App Icon & Favicon:** Add an original square app icon (do not use Hevy's logo) for the browser favicon and set the **Public logo URL** in the Hevy Developer Portal so the OAuth consent screen looks polished.
-- [ ] **Empty-State / New-Account Audit:** Verify clean UX if a judge logs in with 0 routines, 0 workouts, or custom exercises only.
+- [x] **Custom App Icon, Favicon, OG Social Card & PWA Manifest:** Original BusyGym vector mark (`favicon.svg`, `icon-192.png`, `icon-512.png`, `og-card.png`, `manifest.json`) added; upload `icon-512.png` as the **Public logo URL** (`https://busygym.harrys-lab.com/icon-512.png`) in the Hevy Developer Portal.
+- [x] **Empty-State / New-Account & Single-Station UX:** Added Quick Swap Lookup (works with 0 saved routines), per-exercise Swap/Keep + alternative cycling in Routine Forker, Methodology ("How Calibration Works") modal, and fixed demo bilateral DB weights + `weight_unit` sync preservation.
 - [ ] **Push `homeserver` config commit:** Push commit `d9071fd` in `~/home-server` to GitHub if keeping that repo synced remotely.
 
 ### 3. Hevy OAuth Integration Review (For >10 Users / Community Choice)
@@ -40,7 +40,7 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 - [ ] Confirm privacy notice (`/privacy` view) and disconnect/delete flow meet every Hevy Developer Terms requirement.
 
 ### 4. Hevy Labs Submission Package
-- **Submission Deadline:** **January 16, 2027 at 23:59 PST** (Freeze rule: projects are judged as submitted — do not submit until final polish is shipped).
+- **Submission Deadline:** **January 16, 2027 at 23:59 CST** (Freeze rule: projects are judged as submitted — do not submit until final polish is shipped).
 - **Community Choice Cutoff:** **January 19, 2027 at 23:59 PST** (ranked by total connected Hevy accounts).
 - **Winners Announced:** **January 20, 2027**.
 - **Submission Form:** `https://form.typeform.com/to/CEbSAyiA`
