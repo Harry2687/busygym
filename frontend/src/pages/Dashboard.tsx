@@ -3,12 +3,10 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Eye,
-  Info,
   Pin,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
+  StickyNote,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -30,16 +28,16 @@ interface DashboardProps {
   onToast: (msg: string, tone?: "success" | "error") => void;
 }
 
-function tierBadgeStyle(tier: CalibratedSwap["tier"]): string {
+function tierBadgeClass(tier: CalibratedSwap["tier"]): string {
   switch (tier) {
     case "direct":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-300";
     case "estimated":
-      return "border-amber-500/30 bg-amber-500/10 text-amber-300";
+      return "bg-[#1780EA]/15 text-[#58A9FF]";
     case "custom":
-      return "border-sky-500/30 bg-sky-500/10 text-sky-300";
+      return "bg-sky-500/15 text-sky-300";
     default:
-      return "border-zinc-700 bg-zinc-800/80 text-zinc-300";
+      return "bg-[#26262A] text-zinc-400";
   }
 }
 
@@ -53,21 +51,17 @@ export function Dashboard({
   const [selectedRoutineId, setSelectedRoutineId] = useState<string>(
     data.routines[0]?.routine_id ?? "",
   );
-  const [expandedAlt, setExpandedAlt] = useState<Record<string, boolean>>({});
-  const [expandedDiff, setExpandedDiff] = useState<Record<string, boolean>>({});
-  const [editingWeight, setEditingWeight] = useState<{
-    primaryId: string;
-    backupId: string;
-    value: string;
-  } | null>(null);
+  const [expandedSwapKey, setExpandedSwapKey] = useState<string | null>(null);
+  const [expandedAltsId, setExpandedAltsId] = useState<string | null>(null);
+  const [previewNoteDiff, setPreviewNoteDiff] = useState<NoteDiff | null>(null);
+  const [weightInput, setWeightInput] = useState<string>("");
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [selectedDiffIds, setSelectedDiffIds] = useState<Record<string, boolean>>({});
   const [syncing, setSyncing] = useState(false);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const activeRoutine =
     data.routines.find((r) => r.routine_id === selectedRoutineId) ?? data.routines[0];
-
   const changedDiffs = data.note_diffs.filter((d) => d.action !== "unchanged");
 
   function openSyncModal() {
@@ -94,20 +88,15 @@ export function Dashboard({
       await onRefresh();
       const total = res.created + res.updated + res.deleted;
       if (res.errors.length) {
-        onToast(
-          `Synced ${total} note(s), with ${res.errors.length} error(s): ${res.errors[0].error}`,
-          "error",
-        );
+        onToast(`Synced ${total}, ${res.errors.length} error(s): ${res.errors[0].error}`, "error");
       } else {
         onToast(
-          isDemo
-            ? `Updated ${total} pinned note(s) in Demo Mode`
-            : `Synced ${total} pinned note(s) directly to Hevy`,
+          isDemo ? `Updated ${total} note(s) in Demo` : `Synced ${total} pinned note(s) to Hevy`,
           "success",
         );
       }
     } catch (err) {
-      onToast(err instanceof Error ? err.message : "Failed to sync pinned notes", "error");
+      onToast(err instanceof Error ? err.message : "Sync failed", "error");
     } finally {
       setSyncing(false);
     }
@@ -118,38 +107,34 @@ export function Dashboard({
     backupId: string,
     action: "pin" | "exclude" | "reset_primary",
   ) {
-    setBusyAction(`${primaryId}:${backupId}:${action}`);
+    setBusyKey(`${primaryId}:${backupId}`);
     try {
       await api.overrideSwap({
         primary_template_id: primaryId,
         backup_template_id: backupId,
         action,
       });
+      setExpandedSwapKey(null);
       await onRefresh();
       onToast(
-        action === "pin"
-          ? "Pinned backup swap"
-          : action === "exclude"
-            ? "Hidden suggestion"
-            : "Reset custom overrides",
+        action === "pin" ? "Pinned backup" : action === "exclude" ? "Swapped suggestion" : "Reset overrides",
         "success",
       );
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Update failed", "error");
     } finally {
-      setBusyAction(null);
+      setBusyKey(null);
     }
   }
 
-  async function handleSaveCustomWeight(primaryId: string, backupId: string) {
-    if (!editingWeight) return;
-    const raw = parseFloat(editingWeight.value);
+  async function handleSaveWeight(primaryId: string, backupId: string) {
+    const raw = parseFloat(weightInput);
     if (Number.isNaN(raw) || raw <= 0) {
-      onToast("Enter a positive number for weight", "error");
+      onToast("Enter a valid weight", "error");
       return;
     }
     const kg = weightUnit === "lbs" ? raw / 2.20462262185 : raw;
-    setBusyAction(`${primaryId}:${backupId}:weight`);
+    setBusyKey(`${primaryId}:${backupId}`);
     try {
       await api.overrideSwap({
         primary_template_id: primaryId,
@@ -157,114 +142,161 @@ export function Dashboard({
         action: "custom_weight",
         custom_weight_kg: Number(kg.toFixed(2)),
       });
-      setEditingWeight(null);
+      setExpandedSwapKey(null);
       await onRefresh();
-      onToast("Saved custom backup weight", "success");
+      onToast("Saved custom weight", "success");
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Failed to save weight", "error");
     } finally {
-      setBusyAction(null);
+      setBusyKey(null);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-white">Calibrated Swap Sheet</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            {data.stats.routine_count} routine(s) · {data.stats.tracked_exercises} exercises calibrated from your history · {data.stats.pinned_notes_count} active pinned note(s)
-          </p>
+    <div className="space-y-4 pb-24 md:pb-6">
+      {/* Routine Selector Strip */}
+      {data.routines.length > 0 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
+          {data.routines.map((r) => {
+            const active = activeRoutine?.routine_id === r.routine_id;
+            return (
+              <button
+                key={r.routine_id}
+                onClick={() => setSelectedRoutineId(r.routine_id)}
+                className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? "bg-[#1780EA] text-white"
+                    : "border border-[#2A2A2E] bg-[#161618] text-zinc-300 hover:bg-[#1E1E22]"
+                }`}
+              >
+                {r.title}
+              </button>
+            );
+          })}
         </div>
+      )}
 
+      {/* Desktop Sync Banner */}
+      <div className="hidden items-center justify-between rounded-2xl border border-[#222226] bg-[#161618] px-4 py-3 md:flex">
+        <div className="text-xs text-zinc-400">
+          Tap any backup row to inspect reasoning, adjust weight, or pick another swap.
+        </div>
         <button
           onClick={openSyncModal}
           disabled={changedDiffs.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-300 cursor-pointer disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#1780EA] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2B8FF5] cursor-pointer disabled:cursor-not-allowed disabled:bg-[#1E1E22] disabled:text-zinc-500"
         >
           <UploadCloud className="h-4 w-4" />
           {changedDiffs.length > 0
-            ? `Review & Sync Notes (${changedDiffs.length})`
-            : "All Pinned Notes Up to Date"}
+            ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"} to Hevy`
+            : "All Notes Synced"}
         </button>
       </div>
 
       {data.routines.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center">
-          <p className="text-base font-medium text-zinc-200">No Hevy routines found yet</p>
-          <p className="mt-1 text-sm text-zinc-400">
-            Create at least one routine in Hevy, then hit Sync in the top bar to generate calibrated swaps.
+        <div className="rounded-2xl border border-[#222226] bg-[#161618] p-8 text-center">
+          <p className="text-sm font-semibold text-white">No Hevy routines found</p>
+          <p className="mt-1 text-xs text-zinc-400">
+            Create a routine in Hevy, then tap Sync in the top bar.
           </p>
         </div>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {data.routines.map((r) => {
-              const active = activeRoutine?.routine_id === r.routine_id;
-              return (
-                <button
-                  key={r.routine_id}
-                  onClick={() => setSelectedRoutineId(r.routine_id)}
-                  className={`rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer ${
-                    active
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "border border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
-                  }`}
-                >
-                  {r.title}
-                  <span className={`ml-2 text-xs ${active ? "text-zinc-600" : "text-zinc-500"}`}>
-                    {r.exercises.length}
-                  </span>
-                </button>
-              );
-            })}
+        activeRoutine && (
+          <div className="space-y-3">
+            {activeRoutine.exercises.map((ex) => (
+              <ExerciseCard
+                key={`${activeRoutine.routine_id}-${ex.exercise_template_id}`}
+                ex={ex}
+                weightUnit={weightUnit}
+                expandedSwapKey={expandedSwapKey}
+                showAlts={expandedAltsId === ex.exercise_template_id}
+                weightInput={weightInput}
+                busyKey={busyKey}
+                onToggleSwap={(key, currentWeight) => {
+                  if (expandedSwapKey === key) {
+                    setExpandedSwapKey(null);
+                  } else {
+                    setExpandedSwapKey(key);
+                    setWeightInput(currentWeight !== null ? String(currentWeight) : "");
+                  }
+                }}
+                onWeightInputChange={setWeightInput}
+                onSaveWeight={handleSaveWeight}
+                onOverride={handleOverride}
+                onToggleAlts={() =>
+                  setExpandedAltsId((prev) =>
+                    prev === ex.exercise_template_id ? null : ex.exercise_template_id,
+                  )
+                }
+                onOpenNotePreview={() => setPreviewNoteDiff(ex.note_diff)}
+              />
+            ))}
           </div>
-
-          {activeRoutine && (
-            <div className="space-y-4">
-              {activeRoutine.exercises.map((ex) => (
-                <ExerciseSwapCard
-                  key={`${activeRoutine.routine_id}-${ex.exercise_template_id}`}
-                  ex={ex}
-                  weightUnit={weightUnit}
-                  showAlts={!!expandedAlt[ex.exercise_template_id]}
-                  showDiff={!!expandedDiff[ex.exercise_template_id]}
-                  editingWeight={editingWeight}
-                  busyAction={busyAction}
-                  onToggleAlts={() =>
-                    setExpandedAlt((prev) => ({
-                      ...prev,
-                      [ex.exercise_template_id]: !prev[ex.exercise_template_id],
-                    }))
-                  }
-                  onToggleDiff={() =>
-                    setExpandedDiff((prev) => ({
-                      ...prev,
-                      [ex.exercise_template_id]: !prev[ex.exercise_template_id],
-                    }))
-                  }
-                  onStartEditWeight={(backupId, current) =>
-                    setEditingWeight({
-                      primaryId: ex.exercise_template_id,
-                      backupId,
-                      value: current !== null ? String(current) : "",
-                    })
-                  }
-                  onChangeEditWeight={(value) =>
-                    setEditingWeight((prev) => (prev ? { ...prev, value } : null))
-                  }
-                  onCancelEditWeight={() => setEditingWeight(null)}
-                  onSaveWeight={(backupId) =>
-                    handleSaveCustomWeight(ex.exercise_template_id, backupId)
-                  }
-                  onOverride={handleOverride}
-                />
-              ))}
-            </div>
-          )}
-        </>
+        )
       )}
 
+      {/* Mobile Sticky Sync Bar (sits right above bottom nav) */}
+      {changedDiffs.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[64px] z-30 border-t border-[#222226] bg-[#0A0A0A]/95 px-4 py-2.5 backdrop-blur-md md:hidden">
+          <button
+            onClick={openSyncModal}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1780EA] py-3 text-sm font-semibold text-white shadow-lg shadow-[#1780EA]/20 active:scale-[0.99]"
+          >
+            <UploadCloud className="h-4 w-4" />
+            Review &amp; Sync {changedDiffs.length} Note{changedDiffs.length === 1 ? "" : "s"}
+          </button>
+        </div>
+      )}
+
+      {/* Single Exercise Note Preview Sheet */}
+      {previewNoteDiff && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4">
+          <div className="w-full max-w-lg rounded-t-2xl border border-[#2A2A2E] bg-[#161618] p-5 sm:rounded-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs font-medium text-[#3B97F2]">Pinned Note Preview</div>
+                <h3 className="text-base font-bold text-white">{previewNoteDiff.exercise_title}</h3>
+              </div>
+              <button
+                onClick={() => setPreviewNoteDiff(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-[#222226] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {previewNoteDiff.before && (
+                <div className="rounded-xl bg-[#0E0E10] p-3">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Current Note
+                  </div>
+                  <pre className="whitespace-pre-wrap break-words font-mono text-xs text-zinc-400">
+                    {previewNoteDiff.before}
+                  </pre>
+                </div>
+              )}
+              <div className="rounded-xl border border-[#1780EA]/35 bg-[#1780EA]/10 p-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#3B97F2]">
+                    After Sync
+                  </span>
+                  {previewNoteDiff.user_note_preserved && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
+                      <Check className="h-3 w-3" />
+                      Personal note kept
+                    </span>
+                  )}
+                </div>
+                <pre className="whitespace-pre-wrap break-words font-mono text-xs text-white">
+                  {previewNoteDiff.after}
+                </pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Sync Diff Sheet */}
       {syncModalOpen && (
         <SyncDiffModal
           diffs={changedDiffs}
@@ -282,269 +314,213 @@ export function Dashboard({
   );
 }
 
-interface ExerciseSwapCardProps {
+interface ExerciseCardProps {
   ex: RoutineExerciseItem;
   weightUnit: "kg" | "lbs";
+  expandedSwapKey: string | null;
   showAlts: boolean;
-  showDiff: boolean;
-  editingWeight: { primaryId: string; backupId: string; value: string } | null;
-  busyAction: string | null;
-  onToggleAlts: () => void;
-  onToggleDiff: () => void;
-  onStartEditWeight: (backupId: string, current: number | null) => void;
-  onChangeEditWeight: (val: string) => void;
-  onCancelEditWeight: () => void;
-  onSaveWeight: (backupId: string) => void;
+  weightInput: string;
+  busyKey: string | null;
+  onToggleSwap: (key: string, currentWeight: number | null) => void;
+  onWeightInputChange: (val: string) => void;
+  onSaveWeight: (primaryId: string, backupId: string) => void;
   onOverride: (
     primaryId: string,
     backupId: string,
     action: "pin" | "exclude" | "reset_primary",
   ) => void;
+  onToggleAlts: () => void;
+  onOpenNotePreview: () => void;
 }
 
-function ExerciseSwapCard({
+function ExerciseCard({
   ex,
   weightUnit,
+  expandedSwapKey,
   showAlts,
-  showDiff,
-  editingWeight,
-  busyAction,
-  onToggleAlts,
-  onToggleDiff,
-  onStartEditWeight,
-  onChangeEditWeight,
-  onCancelEditWeight,
+  weightInput,
+  busyKey,
+  onToggleSwap,
+  onWeightInputChange,
   onSaveWeight,
   onOverride,
-}: ExerciseSwapCardProps) {
-  const hasOverrides = ex.excluded_ids.length > 0 || ex.swaps.some((s) => s.is_pinned || s.tier === "custom");
+  onToggleAlts,
+  onOpenNotePreview,
+}: ExerciseCardProps) {
+  const hasOverrides =
+    ex.excluded_ids.length > 0 || ex.swaps.some((s) => s.is_pinned || s.tier === "custom");
 
   return (
-    <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-white">{ex.title}</h2>
-            <span className="rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
-              {formatEquipment(ex.equipment)}
-            </span>
-            <span className="rounded-md bg-zinc-800/60 px-2 py-0.5 text-[11px] text-zinc-400">
-              {ex.set_count} sets x {ex.rep_range_label}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-zinc-500">
-            Pattern: <span className="text-zinc-400">{ex.pattern.replaceAll("_", " ")}</span>
-            {ex.primary_last_logged && (
-              <>
-                {" · "}Last logged:{" "}
-                <span className="tabular-nums text-zinc-300">
-                  {weightUnit === "lbs"
-                    ? `${Math.round(ex.primary_last_logged.weight_kg * 2.20462)} lbs`
-                    : `${ex.primary_last_logged.weight_kg} kg`}{" "}
-                  x {ex.primary_last_logged.reps}
-                </span>
-              </>
-            )}
+    <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#161618]">
+      {/* Primary Exercise Header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3.5">
+        <div className="min-w-0">
+          <h2 className="truncate text-[15px] font-semibold text-white">{ex.title}</h2>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            {formatEquipment(ex.equipment)} · {ex.set_count} × {ex.rep_range_label}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {hasOverrides && (
             <button
               onClick={() => onOverride(ex.exercise_template_id, "", "reset_primary")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 px-2.5 py-1 text-xs text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-200 cursor-pointer"
-              title="Reset custom pins, weights, and exclusions"
+              disabled={busyKey !== null}
+              title="Reset overrides"
+              className="rounded-lg p-2 text-zinc-400 transition hover:bg-[#1E1E22] hover:text-white cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3" />
-              Reset
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
           )}
           <button
-            onClick={onToggleDiff}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 cursor-pointer"
+            onClick={onOpenNotePreview}
+            title="Preview Hevy pinned note"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2A2A2E] bg-[#1E1E22] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[#3A3A40] cursor-pointer"
           >
-            <Eye className="h-3.5 w-3.5 text-amber-400" />
-            Note Diff
+            <StickyNote className="h-3.5 w-3.5 text-[#3B97F2]" />
+            Note
             {ex.note_diff.action !== "unchanged" && (
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#1780EA]" />
             )}
           </button>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      {/* Compact Scannable Swap Rows */}
+      <div className="divide-y divide-[#222226] border-t border-[#222226]">
         {ex.swaps.map((swap) => {
-          const isEditing =
-            editingWeight?.primaryId === ex.exercise_template_id &&
-            editingWeight?.backupId === swap.backup_template_id;
+          const rowKey = `${ex.exercise_template_id}:${swap.backup_template_id}`;
+          const expanded = expandedSwapKey === rowKey;
 
           return (
-            <div
-              key={swap.backup_template_id}
-              className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      {swap.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-400" />}
-                      <span className="text-sm font-semibold text-zinc-100">
-                        {swap.backup_title}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-400">
-                        {formatEquipment(swap.backup_equipment)}
-                      </span>
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${tierBadgeStyle(swap.tier)}`}
-                      >
-                        {swap.confidence_label}
-                      </span>
-                    </div>
+            <div key={swap.backup_template_id} className="bg-[#121214]">
+              <button
+                onClick={() => onToggleSwap(rowKey, swap.display_weight)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#19191D] cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    {swap.is_pinned && <Pin className="h-3 w-3 shrink-0 text-[#3B97F2]" />}
+                    <span className="truncate text-sm font-medium text-zinc-100">
+                      {swap.backup_title}
+                    </span>
                   </div>
-
-                  <div className="text-right">
-                    <div className="font-mono text-sm font-bold tabular-nums text-amber-300">
-                      {formatSwapWeight(swap)}
-                    </div>
-                    <div className="text-[11px] text-zinc-500">x {swap.rep_range_label}</div>
+                  <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-zinc-500">{formatEquipment(swap.backup_equipment)}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-medium ${tierBadgeClass(swap.tier)}`}
+                    >
+                      {swap.confidence_label}
+                    </span>
                   </div>
                 </div>
 
-                <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-zinc-400">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                  {swap.explanation}
-                </p>
-              </div>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="text-right tabular-nums">
+                    <div className="text-sm font-bold text-[#3B97F2]">
+                      {formatSwapWeight(swap)}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">× {swap.rep_range_label}</div>
+                  </div>
+                  {expanded ? (
+                    <ChevronUp className="h-4 w-4 text-zinc-500" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-zinc-500" />
+                  )}
+                </div>
+              </button>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
-                {isEditing ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={editingWeight.value}
-                      onChange={(e) => onChangeEditWeight(e.target.value)}
-                      placeholder={weightUnit}
-                      className="w-20 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
-                    />
-                    <span className="text-xs text-zinc-400">
-                      {weightUnit}
-                      {swap.per_hand ? "/ea" : ""}
-                    </span>
+              {expanded && (
+                <div className="border-t border-[#222226] bg-[#0D0D0F] px-4 py-3 space-y-3">
+                  <p className="text-xs leading-relaxed text-zinc-400">{swap.explanation}</p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.5"
+                        value={weightInput}
+                        onChange={(e) => onWeightInputChange(e.target.value)}
+                        placeholder={weightUnit}
+                        className="w-20 rounded-lg border border-[#2A2A2E] bg-[#161618] px-2.5 py-1.5 text-xs font-mono text-white focus:border-[#1780EA] focus:outline-none"
+                      />
+                      <span className="text-xs text-zinc-400">
+                        {weightUnit}
+                        {swap.per_hand ? "/ea" : ""}
+                      </span>
+                      <button
+                        onClick={() =>
+                          onSaveWeight(ex.exercise_template_id, swap.backup_template_id)
+                        }
+                        disabled={busyKey !== null}
+                        className="rounded-lg bg-[#1780EA] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2B8FF5] cursor-pointer"
+                      >
+                        Save
+                      </button>
+                    </div>
+
                     <button
-                      onClick={() => onSaveWeight(swap.backup_template_id)}
-                      className="rounded-md bg-amber-400 px-2 py-1 text-xs font-semibold text-zinc-950 cursor-pointer"
+                      onClick={() =>
+                        onOverride(ex.exercise_template_id, swap.backup_template_id, "exclude")
+                      }
+                      disabled={busyKey !== null}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#2A2A2E] px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
                     >
-                      Save
-                    </button>
-                    <button
-                      onClick={onCancelEditWeight}
-                      className="rounded-md px-1.5 py-1 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                    >
-                      Cancel
+                      <X className="h-3.5 w-3.5" />
+                      Swap Out
                     </button>
                   </div>
-                ) : (
-                  <button
-                    onClick={() =>
-                      onStartEditWeight(swap.backup_template_id, swap.display_weight)
-                    }
-                    className="inline-flex items-center gap-1 text-xs text-zinc-400 transition hover:text-amber-300 cursor-pointer"
-                  >
-                    <SlidersHorizontal className="h-3 w-3" />
-                    Adjust weight
-                  </button>
-                )}
-
-                <button
-                  onClick={() =>
-                    onOverride(ex.exercise_template_id, swap.backup_template_id, "exclude")
-                  }
-                  disabled={busyAction !== null}
-                  className="inline-flex items-center gap-1 text-xs text-zinc-500 transition hover:text-rose-400 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Replace
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
 
+      {/* Expandable Alternatives Footer */}
       {ex.alternatives.length > 0 && (
-        <div className="mt-3">
+        <div className="border-t border-[#222226] px-4 py-2">
           <button
             onClick={onToggleAlts}
-            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 cursor-pointer"
+            className="flex w-full items-center justify-between py-1 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 cursor-pointer"
           >
-            {showAlts ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            {showAlts
-              ? "Hide other candidates"
-              : `See ${ex.alternatives.length} more calibrated alternative(s)`}
+            <span>{showAlts ? "Hide alternatives" : "Pick another backup"}</span>
+            {showAlts ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
           </button>
 
           {showAlts && (
-            <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+            <div className="mt-2 mb-1 space-y-1.5">
               {ex.alternatives.map((alt) => (
                 <div
                   key={alt.backup_template_id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-800/80 bg-zinc-950/50 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#0E0E10] px-3 py-2 text-xs"
                 >
-                  <div>
-                    <div className="font-medium text-zinc-200">{alt.backup_title}</div>
-                    <div className="text-zinc-500">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-zinc-200">{alt.backup_title}</div>
+                    <div className="text-[11px] text-zinc-500">
                       {formatEquipment(alt.backup_equipment)} ·{" "}
-                      <span className="font-mono text-zinc-300">{formatSwapWeight(alt)}</span>{" "}
-                      ({alt.confidence_label})
+                      <span className="text-zinc-300 tabular-nums">{formatSwapWeight(alt)}</span>
                     </div>
                   </div>
                   <button
                     onClick={() =>
                       onOverride(ex.exercise_template_id, alt.backup_template_id, "pin")
                     }
-                    disabled={busyAction !== null}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 px-2 py-1 font-medium text-zinc-200 transition hover:border-amber-400 hover:text-amber-300 cursor-pointer"
+                    disabled={busyKey !== null}
+                    className="shrink-0 rounded-lg bg-[#1E1E22] px-2.5 py-1.5 text-xs font-semibold text-[#3B97F2] hover:bg-[#26262C] cursor-pointer"
                   >
-                    <Pin className="h-3 w-3" />
-                    Pin
+                    Use
                   </button>
                 </div>
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {showDiff && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 md:grid-cols-2">
-          <div>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Current Hevy Pinned Note
-            </div>
-            <pre className="whitespace-pre-wrap break-words font-mono text-xs text-zinc-400">
-              {ex.note_diff.before || "(No existing pinned note)"}
-            </pre>
-          </div>
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-                After BusyGym Sync ({ex.note_diff.action})
-              </span>
-              {ex.note_diff.user_note_preserved && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
-                  <Check className="h-3 w-3" />
-                  Personal note preserved
-                </span>
-              )}
-            </div>
-            <pre className="whitespace-pre-wrap break-words font-mono text-xs text-zinc-200">
-              {ex.note_diff.after || "(Empty)"}
-            </pre>
-          </div>
         </div>
       )}
     </div>
@@ -573,85 +549,71 @@ function SyncDiffModal({
   const chosenCount = Object.values(selected).filter(Boolean).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4">
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-2xl border border-[#2A2A2E] bg-[#161618] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-[#26262A] px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-white">
-              Review Hevy Pinned Note Changes
-            </h2>
+            <h2 className="text-base font-bold text-white">Sync to Hevy Pinned Notes</h2>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Every personal note you wrote stays intact. Only the bounded BusyGym swap block is added or updated.
+              Your existing personal notes are preserved verbatim.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white cursor-pointer"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-[#222226] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-5">
+        <div className="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
           {diffs.map((d) => (
             <label
               key={d.exercise_template_id}
-              className="block rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 cursor-pointer"
+              className="block rounded-xl border border-[#26262A] bg-[#0E0E10] p-3.5 cursor-pointer"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <input
                     type="checkbox"
                     checked={!!selected[d.exercise_template_id]}
                     onChange={() => onToggle(d.exercise_template_id)}
-                    className="h-4 w-4 accent-amber-400"
+                    className="h-4 w-4 accent-[#1780EA]"
                   />
-                  <span className="text-sm font-semibold text-white">{d.exercise_title}</span>
-                  <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-medium uppercase text-amber-300">
-                    {d.action}
+                  <span className="truncate text-sm font-semibold text-white">
+                    {d.exercise_title}
                   </span>
                 </div>
-                {d.user_note_preserved && (
-                  <span className="text-[11px] text-emerald-400">Personal note preserved</span>
-                )}
+                <span className="shrink-0 rounded-md bg-[#1780EA]/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#3B97F2]">
+                  {d.action}
+                </span>
               </div>
 
-              <div className="mt-3 grid gap-2.5 md:grid-cols-2">
-                <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-2.5">
-                  <div className="mb-1 text-[10px] uppercase tracking-wider text-zinc-500">Before</div>
-                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-400">
-                    {d.before || "(none)"}
-                  </pre>
-                </div>
-                <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-2.5">
-                  <div className="mb-1 text-[10px] uppercase tracking-wider text-amber-300">After</div>
-                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-zinc-100">
-                    {d.after}
-                  </pre>
-                </div>
-              </div>
+              <pre className="mt-2.5 whitespace-pre-wrap break-words rounded-lg bg-[#161618] p-2.5 font-mono text-[11px] leading-relaxed text-zinc-200">
+                {d.after}
+              </pre>
             </label>
           ))}
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-800 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-t border-[#26262A] px-5 py-3.5">
           <span className="text-xs text-zinc-400">
-            {isDemo ? "Demo Mode: saves to local sandbox" : "Writes via Hevy /v1/pinned_notes API"}
+            {isDemo ? "Demo sandbox" : "Writes to Hevy"}
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="rounded-xl border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+              className="rounded-xl border border-[#2A2A2E] px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:bg-[#1E1E22] cursor-pointer"
             >
               Cancel
             </button>
             <button
               onClick={onConfirm}
               disabled={syncing || chosenCount === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-300 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1780EA] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2B8FF5] cursor-pointer disabled:opacity-50"
             >
-              <Sparkles className="h-4 w-4" />
-              {syncing ? "Syncing..." : `Sync ${chosenCount} Note(s)`}
+              <UploadCloud className="h-3.5 w-3.5" />
+              {syncing ? "Syncing..." : `Sync ${chosenCount}`}
             </button>
           </div>
         </div>

@@ -1,11 +1,32 @@
 @import "tailwindcss";
 
+@theme {
+  --color-hevy-bg: #0A0A0A;
+  --color-hevy-surface: #161618;
+  --color-hevy-elevated: #1E1E22;
+  --color-hevy-border: #2A2A2E;
+  --color-hevy-blue: #1780EA;
+  --color-hevy-blue-hover: #2B8FF5;
+}
+
 @layer base {
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #0A0A0A;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

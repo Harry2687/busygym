@@ -5,7 +5,6 @@ import {
   LogOut,
   RefreshCw,
   Settings as SettingsIcon,
-  ShieldCheck,
   StickyNote,
 } from "lucide-react";
 import { DashboardResponse, MeResponse, api } from "./api/client";
@@ -33,7 +32,7 @@ export function App() {
     setToast({ msg, tone });
     window.setTimeout(() => {
       setToast((prev) => (prev?.msg === msg ? null : prev));
-    }, 4200);
+    }, 3800);
   }, []);
 
   const loadState = useCallback(async () => {
@@ -75,7 +74,7 @@ export function App() {
     try {
       await api.syncHevy(false);
       await loadState();
-      showToast("Synced latest data from Hevy", "success");
+      showToast("Synced with Hevy", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Sync failed", "error");
     } finally {
@@ -92,7 +91,7 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-sm text-zinc-400">
         Loading BusyGym...
       </div>
     );
@@ -101,7 +100,7 @@ export function App() {
   if (!me?.authenticated || !me.user || !dashboard) {
     if (showPublicPrivacy) {
       return (
-        <div className="min-h-screen bg-zinc-950 px-5 py-8 text-zinc-100">
+        <div className="min-h-screen bg-[#0A0A0A] px-4 py-6 text-white">
           <Privacy onBack={() => setShowPublicPrivacy(false)} />
         </div>
       );
@@ -120,32 +119,38 @@ export function App() {
   const user = me.user;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400 text-zinc-950">
+    <div className="min-h-screen bg-[#0A0A0A] text-white">
+      {/* Compact Top App Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#222226] bg-[#0A0A0A]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-13 max-w-4xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1780EA] text-white">
               <Dumbbell className="h-4 w-4 stroke-[2.25]" />
             </div>
-            <span className="text-base font-bold tracking-tight">BusyGym</span>
+            <span className="text-sm font-bold tracking-tight">BusyGym</span>
             {user.is_demo && (
-              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                Demo Mode
+              <span className="rounded-md bg-[#1780EA]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#58A9FF]">
+                Demo
               </span>
             )}
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1 text-xs font-medium">
+          {/* Desktop Navigation Tabs */}
+          <nav className="hidden items-center gap-1 rounded-xl bg-[#161618] p-1 text-xs font-semibold md:flex">
             <button
               onClick={() => setTab("swaps")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                tab === "swaps" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400 hover:text-white"
+                tab === "swaps" ? "bg-[#1780EA] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
               <StickyNote className="h-3.5 w-3.5" />
-              Swap Sheet
+              Swaps
               {dashboard.pending_note_changes > 0 && (
-                <span className="rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-zinc-950">
+                <span
+                  className={`rounded-full px-1.5 text-[10px] font-bold ${
+                    tab === "swaps" ? "bg-white text-[#1780EA]" : "bg-[#1780EA] text-white"
+                  }`}
+                >
                   {dashboard.pending_note_changes}
                 </span>
               )}
@@ -153,62 +158,56 @@ export function App() {
             <button
               onClick={() => setTab("forker")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                tab === "forker" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400 hover:text-white"
+                tab === "forker" ? "bg-[#1780EA] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
               <GitFork className="h-3.5 w-3.5" />
-              Outage Forker
+              Forker
             </button>
             <button
               onClick={() => setTab("settings")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                tab === "settings" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400 hover:text-white"
+                tab === "settings" || tab === "privacy"
+                  ? "bg-[#1780EA] text-white"
+                  : "text-zinc-400 hover:text-white"
               }`}
             >
               <SettingsIcon className="h-3.5 w-3.5" />
               Settings
             </button>
-            <button
-              onClick={() => setTab("privacy")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                tab === "privacy" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Privacy
-            </button>
           </nav>
 
-          <div className="flex items-center gap-2">
+          {/* Compact Right Actions */}
+          <div className="flex items-center gap-1.5">
             {user.is_demo && me.oauth_configured && (
               <a
                 href="/auth/login"
-                className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-amber-300"
+                className="rounded-lg bg-[#1780EA] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2B8FF5]"
               >
-                Connect Real Hevy
+                Connect
               </a>
             )}
             <button
               onClick={handleSync}
               disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 cursor-pointer disabled:opacity-50"
+              title="Sync from Hevy"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A2E] bg-[#161618] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-[#1E1E22] cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-              {syncing ? "Syncing..." : "Sync"}
+              <span className="hidden sm:inline">{syncing ? "Syncing" : "Sync"}</span>
             </button>
             <button
               onClick={handleLogout}
               title={`Sign out (${user.username})`}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-400 transition hover:text-white cursor-pointer"
+              className="rounded-lg border border-[#2A2A2E] bg-[#161618] p-1.5 text-zinc-400 transition hover:text-white cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{user.username}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
         {tab === "swaps" && (
           <Dashboard
             data={dashboard}
@@ -232,18 +231,61 @@ export function App() {
             allEquipment={dashboard.all_equipment}
             onRefresh={loadState}
             onLoggedOut={loadState}
+            onOpenPrivacy={() => setTab("privacy")}
             onToast={showToast}
           />
         )}
-        {tab === "privacy" && <Privacy />}
+        {tab === "privacy" && <Privacy onBack={() => setTab("settings")} />}
       </main>
+
+      {/* Mobile Hevy-Style Bottom Tab Bar */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#222226] bg-[#0E0E10]/95 backdrop-blur-md md:hidden">
+        <div className="grid h-16 grid-cols-3">
+          <button
+            onClick={() => setTab("swaps")}
+            className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              tab === "swaps" ? "text-[#3B97F2]" : "text-zinc-500"
+            }`}
+          >
+            <div className="relative">
+              <StickyNote className="h-5 w-5" />
+              {dashboard.pending_note_changes > 0 && (
+                <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1780EA] px-1 text-[9px] font-bold text-white">
+                  {dashboard.pending_note_changes}
+                </span>
+              )}
+            </div>
+            Swaps
+          </button>
+
+          <button
+            onClick={() => setTab("forker")}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              tab === "forker" ? "text-[#3B97F2]" : "text-zinc-500"
+            }`}
+          >
+            <GitFork className="h-5 w-5" />
+            Forker
+          </button>
+
+          <button
+            onClick={() => setTab("settings")}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              tab === "settings" || tab === "privacy" ? "text-[#3B97F2]" : "text-zinc-500"
+            }`}
+          >
+            <SettingsIcon className="h-5 w-5" />
+            Settings
+          </button>
+        </div>
+      </nav>
 
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm shadow-2xl ${
+          className={`fixed left-4 right-4 top-16 z-50 mx-auto max-w-sm rounded-xl border px-4 py-2.5 text-center text-xs font-medium shadow-2xl sm:left-auto sm:right-5 sm:top-auto sm:bottom-5 sm:text-left ${
             toast.tone === "error"
-              ? "border-rose-500/40 bg-zinc-900 text-rose-200"
-              : "border-emerald-500/40 bg-zinc-900 text-emerald-200"
+              ? "border-rose-500/40 bg-[#1A1214] text-rose-200"
+              : "border-[#1780EA]/40 bg-[#161618] text-white"
           }`}
         >
           {toast.msg}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, GitFork, RefreshCw, UploadCloud } from "lucide-react";
+import { ArrowRight, CheckCircle2, RefreshCw, UploadCloud } from "lucide-react";
 import {
   DashboardResponse,
   ForkPreviewResponse,
@@ -75,12 +75,12 @@ export function RoutineForker({
       await onRefresh();
       onToast(
         isDemo
-          ? `Created "${res.title}" in Demo Mode (${res.folder_title})`
-          : `Pushed "${res.title}" to Hevy folder "${res.folder_title}"`,
+          ? `Saved "${res.title}" in Demo`
+          : `Pushed "${res.title}" to Hevy (${res.folder_title})`,
         "success",
       );
     } catch (err) {
-      onToast(err instanceof Error ? err.message : "Failed to push forked routine", "error");
+      onToast(err instanceof Error ? err.message : "Failed to push routine", "error");
     } finally {
       setPushing(false);
     }
@@ -88,202 +88,194 @@ export function RoutineForker({
 
   if (data.routines.length === 0) {
     return (
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-10 text-center text-sm text-zinc-400">
+      <div className="rounded-2xl border border-[#222226] bg-[#161618] p-8 text-center text-xs text-zinc-400">
         Create a routine in Hevy first to generate equipment-outage backups.
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <div className="flex items-center gap-2.5">
-          <GitFork className="h-5 w-5 text-amber-400" />
-          <h1 className="text-xl font-bold text-white">Equipment-Outage Routine Forker</h1>
+    <div className="space-y-4 pb-24 md:pb-6">
+      {/* Routine Pills */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
+        {data.routines.map((r) => {
+          const active = routineId === r.routine_id;
+          return (
+            <button
+              key={r.routine_id}
+              onClick={() => setRoutineId(r.routine_id)}
+              className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                active
+                  ? "bg-[#1780EA] text-white"
+                  : "border border-[#2A2A2E] bg-[#161618] text-zinc-300 hover:bg-[#1E1E22]"
+              }`}
+            >
+              {r.title}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Equipment Outage Controls */}
+      <div className="rounded-2xl border border-[#222226] bg-[#161618] p-4 space-y-4">
+        <div>
+          <div className="text-xs font-semibold text-zinc-300">What&apos;s unavailable today?</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {Object.entries(data.outage_presets).map(([key, preset]) => {
+              const active =
+                preset.unavailable.length === unavailable.length &&
+                preset.unavailable.every((e) => unavailable.includes(e));
+              return (
+                <button
+                  key={key}
+                  onClick={() => setUnavailable([...preset.unavailable])}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? "border-[#1780EA] bg-[#1780EA]/15 text-[#58A9FF]"
+                      : "border-[#2A2A2E] bg-[#0E0E10] text-zinc-300 hover:bg-[#1E1E22]"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <p className="mt-1 text-sm text-zinc-400">
-          Pick a routine and tell BusyGym what equipment is packed or missing today. We swap blocked lifts to your calibrated backups and push a ready-to-run fallback into your <span className="font-medium text-zinc-200">BusyGym Backups</span> folder in Hevy.
-        </p>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-5">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                1. Base Routine
-              </label>
-              <select
-                value={routineId}
-                onChange={(e) => setRoutineId(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-              >
-                {data.routines.map((r) => (
-                  <option key={r.routine_id} value={r.routine_id}>
-                    {r.title} ({r.exercises.length} exercises)
-                  </option>
-                ))}
-              </select>
+        <div className="border-t border-[#222226] pt-3">
+          <div className="text-[11px] font-medium text-zinc-500">Or pick specific gear to exclude</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {data.all_equipment
+              .filter((e) => e !== "none" && e !== "other")
+              .map((eq) => {
+                const blocked = unavailable.includes(eq);
+                return (
+                  <button
+                    key={eq}
+                    onClick={() => toggleEquipment(eq)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                      blocked
+                        ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                        : "border-[#26262A] bg-[#0E0E10] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {blocked ? `No ${formatEquipment(eq)}` : formatEquipment(eq)}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+
+        <input
+          type="text"
+          value={customTitle}
+          onChange={(e) => setCustomTitle(e.target.value)}
+          placeholder={preview ? `Routine name: ${preview.title}` : "Optional backup routine name"}
+          className="w-full rounded-xl border border-[#2A2A2E] bg-[#0E0E10] px-3 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-[#1780EA] focus:outline-none"
+        />
+      </div>
+
+      {/* Live Preview List */}
+      <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#161618]">
+        <div className="flex items-center justify-between border-b border-[#222226] px-4 py-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-white">
+              {preview ? preview.title : "Pick at least one gear type to swap"}
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                2. Quick Scenarios
-              </label>
-              <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                {Object.entries(data.outage_presets).map(([key, preset]) => {
-                  const active =
-                    preset.unavailable.length === unavailable.length &&
-                    preset.unavailable.every((e) => unavailable.includes(e));
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setUnavailable([...preset.unavailable])}
-                      className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                        active
-                          ? "border-amber-400 bg-amber-400/10"
-                          : "border-zinc-800 bg-zinc-950/70 hover:border-zinc-700"
-                      }`}
-                    >
-                      <div className="text-xs font-semibold text-white">{preset.label}</div>
-                      <div className="mt-0.5 text-[11px] text-zinc-400">{preset.description}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                3. Or Toggle Blocked Equipment
-              </label>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {data.all_equipment
-                  .filter((e) => e !== "none" && e !== "other")
-                  .map((eq) => {
-                    const blocked = unavailable.includes(eq);
-                    return (
-                      <button
-                        key={eq}
-                        onClick={() => toggleEquipment(eq)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                          blocked
-                            ? "border-rose-500/50 bg-rose-500/15 text-rose-200"
-                            : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                        }`}
-                      >
-                        {blocked ? `No ${formatEquipment(eq)}` : formatEquipment(eq)}
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                4. New Routine Name (Optional)
-              </label>
-              <input
-                type="text"
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder={preview?.title ?? "Auto-generated name"}
-                className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
-              />
+            <div className="text-[11px] text-zinc-500">
+              Saves to Hevy folder <span className="text-zinc-300">BusyGym Backups</span>
             </div>
           </div>
+          {loadingPreview ? (
+            <RefreshCw className="h-4 w-4 animate-spin text-zinc-400" />
+          ) : (
+            preview && (
+              <span className="shrink-0 rounded-full bg-[#1780EA]/15 px-2.5 py-1 text-[11px] font-semibold text-[#58A9FF]">
+                {preview.replaced_count} swapped
+              </span>
+            )
+          )}
+        </div>
 
-          <div className="lg:col-span-7">
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4">
-              <div>
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                  <div>
-                    <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                      Live Forked Preview
-                    </div>
-                    <div className="mt-0.5 text-base font-semibold text-white">
-                      {preview ? preview.title : "Select at least one blocked equipment type"}
-                    </div>
-                  </div>
-                  {loadingPreview ? (
-                    <RefreshCw className="h-4 w-4 animate-spin text-zinc-500" />
+        {preview && (
+          <div className="divide-y divide-[#222226]">
+            {preview.items.map((item) => (
+              <div
+                key={`${item.original_template_id}-${item.final_template_id}`}
+                className={`flex items-center justify-between gap-3 px-4 py-3 ${
+                  item.replaced ? "bg-[#1780EA]/5" : "bg-[#121214]"
+                }`}
+              >
+                <div className="min-w-0">
+                  {item.replaced ? (
+                    <>
+                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                        <span className="truncate line-through">{item.original_title}</span>
+                        <ArrowRight className="h-3 w-3 shrink-0 text-[#3B97F2]" />
+                      </div>
+                      <div className="mt-0.5 truncate text-sm font-semibold text-white">
+                        {item.final_title}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {formatEquipment(item.final_equipment)}
+                      </div>
+                    </>
                   ) : (
-                    preview && (
-                      <span className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-300">
-                        {preview.replaced_count} / {preview.total_count} swapped
-                      </span>
-                    )
+                    <>
+                      <div className="truncate text-sm font-medium text-zinc-300">
+                        {item.final_title}
+                      </div>
+                      <div className="text-[11px] text-emerald-400/90">Kept original</div>
+                    </>
                   )}
                 </div>
 
-                {preview && (
-                  <div className="mt-3 space-y-2.5">
-                    {preview.items.map((item) => (
-                      <div
-                        key={`${item.original_template_id}-${item.final_template_id}`}
-                        className={`rounded-xl border p-3 ${
-                          item.replaced
-                            ? "border-amber-400/30 bg-amber-400/5"
-                            : "border-zinc-800/80 bg-zinc-900/40"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          {item.replaced ? (
-                            <div className="flex flex-wrap items-center gap-2 text-sm">
-                              <span className="text-zinc-500 line-through">
-                                {item.original_title}
-                              </span>
-                              <ArrowRight className="h-3.5 w-3.5 text-amber-400" />
-                              <span className="font-semibold text-white">{item.final_title}</span>
-                              <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300">
-                                {formatEquipment(item.final_equipment)}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2 text-sm">
-                              <span className="font-medium text-zinc-200">{item.final_title}</span>
-                              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-emerald-300">
-                                Kept
-                              </span>
-                            </div>
-                          )}
-
-                          {item.swap && (
-                            <span className="font-mono text-xs font-semibold tabular-nums text-amber-300">
-                              {formatSwapWeight(item.swap)} x {item.swap.rep_range_label}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs text-zinc-400">{item.note}</p>
-                      </div>
-                    ))}
+                {item.swap && (
+                  <div className="shrink-0 text-right tabular-nums">
+                    <div className="text-sm font-bold text-[#3B97F2]">
+                      {formatSwapWeight(item.swap)}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">× {item.swap.rep_range_label}</div>
                   </div>
                 )}
               </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-4">
-                {lastPushed ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Saved &quot;{lastPushed.title}&quot; in {lastPushed.folder}
-                  </span>
-                ) : (
-                  <span className="text-xs text-zinc-500">
-                    Your original routine is never modified.
-                  </span>
-                )}
-
-                <button
-                  onClick={handlePush}
-                  disabled={pushing || !preview || unavailable.length === 0}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-300 cursor-pointer disabled:opacity-50"
-                >
-                  <UploadCloud className="h-4 w-4" />
-                  {pushing ? "Pushing to Hevy..." : "Push Backup Routine to Hevy"}
-                </button>
-              </div>
-            </div>
+            ))}
           </div>
-        </div>
+        )}
       </div>
+
+      {lastPushed && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          Saved &quot;{lastPushed.title}&quot; inside {lastPushed.folder}.
+        </div>
+      )}
+
+      {/* Desktop Push CTA */}
+      <div className="hidden md:flex justify-end">
+        <button
+          onClick={handlePush}
+          disabled={pushing || !preview || unavailable.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#1780EA] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2B8FF5] cursor-pointer disabled:opacity-50"
+        >
+          <UploadCloud className="h-4 w-4" />
+          {pushing ? "Pushing..." : "Push Backup Routine to Hevy"}
+        </button>
+      </div>
+
+      {/* Mobile Sticky Push Bar */}
+      {preview && unavailable.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[64px] z-30 border-t border-[#222226] bg-[#0A0A0A]/95 px-4 py-2.5 backdrop-blur-md md:hidden">
+          <button
+            onClick={handlePush}
+            disabled={pushing}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1780EA] py-3 text-sm font-semibold text-white shadow-lg shadow-[#1780EA]/20 active:scale-[0.99] disabled:opacity-50"
+          >
+            <UploadCloud className="h-4 w-4" />
+            {pushing ? "Pushing..." : "Push Backup Routine to Hevy"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
