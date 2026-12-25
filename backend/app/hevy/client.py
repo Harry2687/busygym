@@ -182,6 +182,15 @@ class HevyClient:
     async def create_routine(self, routine_payload: dict[str, Any]) -> dict[str, Any]:
         return await self.request("POST", "/v1/routines", json_body={"routine": routine_payload})
 
+    async def update_routine(
+        self, routine_id: str, routine_payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return await self.request(
+            "PUT",
+            f"/v1/routines/{routine_id}",
+            json_body={"routine": routine_payload},
+        )
+
     async def list_routine_folders(self) -> list[dict[str, Any]]:
         return await self._paginate(
             "/v1/routine_folders",

@@ -79,6 +79,46 @@ def test_demo_end_to_end_flow_and_webhook_endpoint():
         ).json()
         assert fork_push["folder_title"] == "BusyGym Backups"
 
+        # Temporary in-place swap (0 extra routine slots) + double-swap safety + 1-tap restore
+        before_count = len(client.get("/api/dashboard").json()["routines"])
+        temp1 = client.post(
+            "/api/fork/apply-temp",
+            json={
+                "routine_id": "demo_routine_legs",
+                "unavailable_equipment": ["barbell"],
+            },
+        ).json()
+        assert temp1["original_title"] == "Lower Body A (Squat Focus)"
+        assert temp1["replaced_count"] >= 2
+
+        dash_temp = client.get("/api/dashboard").json()
+        assert len(dash_temp["routines"]) == before_count
+        assert len(dash_temp["active_snapshots"]) == 1
+
+        # Applying a second temp swap preserves the true original title/snapshot
+        temp2 = client.post(
+            "/api/fork/apply-temp",
+            json={
+                "routine_id": "demo_routine_legs",
+                "unavailable_equipment": ["machine"],
+            },
+        ).json()
+        assert temp2["original_title"] == "Lower Body A (Squat Focus)"
+
+        restored = client.post(
+            "/api/fork/restore",
+            json={"routine_id": "demo_routine_legs"},
+        ).json()
+        assert restored["restored_title"] == "Lower Body A (Squat Focus)"
+
+        dash_restored = client.get("/api/dashboard").json()
+        assert len(dash_restored["active_snapshots"]) == 0
+        legs_after = next(
+            r for r in dash_restored["routines"] if r["routine_id"] == "demo_routine_legs"
+        )
+        assert legs_after["title"] == "Lower Body A (Squat Focus)"
+        assert any(e["exercise_template_id"] == "tpl_squat_bb" for e in legs_after["exercises"])
+
         # Webhook rejects invalid signature with 401
         bad_wh = client.post(
             "/api/webhooks/hevy",

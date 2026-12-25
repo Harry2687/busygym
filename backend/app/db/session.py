@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.config import get_settings
@@ -23,6 +23,11 @@ if _db_url.startswith("sqlite"):
 
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
+    if _db_url.startswith("sqlite"):
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(user)")).fetchall()}
+            if cols and "is_pro" not in cols:
+                conn.execute(text("ALTER TABLE user ADD COLUMN is_pro BOOLEAN NOT NULL DEFAULT 0"))
 
 
 def get_session() -> Generator[Session, None, None]:

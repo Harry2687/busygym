@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
-from app.api.service import apply_pinned_notes_sync
+from app.api.service import apply_pinned_notes_sync, restore_auto_snapshots
 from app.config import Settings, get_settings
 from app.db.models import User, WebhookEventLog
 from app.db.session import engine, get_session
@@ -38,14 +38,17 @@ async def _process_workout_webhook(log_id: int, user_id: str, workout_id: str) -
 
         try:
             await sync_single_workout(session, user_id, workout_id)
-            detail = "Workout cached"
+            parts = ["Workout cached"]
+            restored = await restore_auto_snapshots(session, user)
+            if restored:
+                parts.append(f"restored {len(restored)} temporary routine(s)")
             if user.auto_sync_webhook:
                 result = await apply_pinned_notes_sync(session, user)
                 total = result["created"] + result["updated"]
-                detail = f"Workout cached; auto-updated {total} pinned note(s)"
+                parts.append(f"updated {total} pinned note(s)")
             if log:
                 log.status = "processed"
-                log.detail = detail
+                log.detail = "; ".join(parts)
                 session.add(log)
                 session.commit()
         except Exception as exc:

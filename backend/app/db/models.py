@@ -26,6 +26,7 @@ class User(SQLModel, table=True):
     username: str = Field(default="lifter")
     profile_pic: str | None = Field(default=None)
     weight_unit: str = Field(default="kg")
+    is_pro: bool = Field(default=False)
     auto_sync_webhook: bool = Field(default=False)
     available_equipment_json: str = Field(default="[]")
     max_swaps_per_exercise: int = Field(default=2)
@@ -124,3 +125,18 @@ class WebhookEventLog(SQLModel, table=True):
     status: str = Field(default="queued")
     detail: str = Field(default="")
     received_at: datetime = Field(default_factory=utcnow)
+
+
+class RoutineSnapshot(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user_id", "routine_id", name="uq_user_routine_snapshot"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, foreign_key="user.id", ondelete="CASCADE")
+    routine_id: str = Field(index=True)
+    original_title: str
+    original_notes: str = Field(default="")
+    original_exercises_json: str = Field(default="[]")
+    applied_title: str
+    blocked_equipment_json: str = Field(default="[]")
+    auto_restore_on_workout: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=utcnow)

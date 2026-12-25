@@ -46,6 +46,14 @@ def _extract_weight_unit(user_info: dict[str, Any]) -> str:
     return "lbs" if "lb" in unit or "imperial" in unit else "kg"
 
 
+def _extract_is_pro(user_info: dict[str, Any]) -> bool:
+    for key in ("is_pro", "pro", "has_pro", "isPro"):
+        if key in user_info:
+            return bool(user_info[key])
+    status = str(user_info.get("subscription") or user_info.get("plan") or "").lower()
+    return "pro" in status
+
+
 async def sync_user_account(
     session: Session, user_id: str, *, full: bool = False
 ) -> dict[str, int]:
@@ -60,6 +68,7 @@ async def sync_user_account(
         user_info = await client.get_user_info()
         if user_info:
             user.weight_unit = _extract_weight_unit(user_info)
+            user.is_pro = _extract_is_pro(user_info)
             if user_info.get("name") and user.username == "hevy_user":
                 user.username = str(user_info["name"])
     except Exception as exc:

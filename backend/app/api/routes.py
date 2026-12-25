@@ -7,11 +7,13 @@ from sqlmodel import Session, select
 from app.api.demo import reset_demo_user, seed_demo_user
 from app.api.service import (
     apply_pinned_notes_sync,
+    apply_temporary_swap,
     clean_all_busygym_notes,
     compute_dashboard_state,
     get_user_equipment,
     preview_equipment_fork,
     push_forked_routine,
+    restore_temporary_swap,
 )
 from app.config import Settings, get_settings
 from app.db.models import (
@@ -19,6 +21,7 @@ from app.db.models import (
     CachedWorkout,
     ExerciseTemplateRecord,
     OAuthToken,
+    RoutineSnapshot,
     SwapOverride,
     User,
     UserRoutine,
@@ -54,6 +57,11 @@ class ForkRequest(BaseModel):
     routine_id: str
     unavailable_equipment: list[str]
     custom_title: str | None = None
+    auto_restore_on_workout: bool = True
+
+
+class RestoreRequest(BaseModel):
+    routine_id: str
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -94,6 +102,7 @@ def get_me(
             "username": user.username,
             "profile_pic": user.profile_pic,
             "weight_unit": user.weight_unit,
+            "is_pro": user.is_pro,
             "auto_sync_webhook": user.auto_sync_webhook,
             "available_equipment": get_user_equipment(user),
             "max_swaps_per_exercise": user.max_swaps_per_exercise,
@@ -270,6 +279,43 @@ async def fork_push(
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/fork/apply-temp")
+async def fork_apply_temp(
+    body: ForkRequest,
+    user: User = Depends(require_current_user),
+    session: Session = Depends(get_session),
+):
+    try:
+        return await apply_temporary_swap(
+            session,
+            user,
+            routine_id=body.routine_id,
+            unavailable_equipment=body.unavailable_equipment,
+            custom_title=body.custom_title,
+            auto_restore_on_workout=body.auto_restore_on_workout,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/fork/restore")
+async def fork_restore(
+    body: RestoreRequest,
+    user: User = Depends(require_current_user),
+    session: Session = Depends(get_session),
+):
+    try:
+        return await restore_temporary_swap(
+            session,
+            user,
+            routine_id=body.routine_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.patch("/settings")
@@ -329,7 +375,17 @@ async def delete_account(
     if body.clean_hevy_notes:
         cleaned = await clean_all_busygym_notes(session, user)
 
+    active_snaps = session.exec(
+        select(RoutineSnapshot).where(RoutineSnapshot.user_id == user.id)
+    ).all()
+    for snap in active_snaps:
+        try:
+            await restore_temporary_swap(session, user, routine_id=snap.routine_id)
+        except Exception:
+            session.delete(snap)
+
     for model in (
+        RoutineSnapshot,
         WebhookEventLog,
         SwapOverride,
         CachedPinnedNote,

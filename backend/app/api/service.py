@@ -10,6 +10,7 @@ from app.db.models import (
     CachedPinnedNote,
     CachedWorkout,
     ExerciseTemplateRecord,
+    RoutineSnapshot,
     SwapOverride,
     User,
     UserRoutine,
@@ -22,7 +23,7 @@ from app.engine.calibration import (
     calibrate_swap,
     extract_routine_rep_target,
 )
-from app.engine.forker import OUTAGE_PRESETS, build_forked_routine
+from app.engine.forker import OUTAGE_PRESETS, _sanitize_sets_for_hevy, build_forked_routine
 from app.engine.notes import (
     NoteDiff,
     build_note_diff,
@@ -30,10 +31,16 @@ from app.engine.notes import (
     merge_pinned_note,
     strip_busygym_block,
 )
-from app.engine.taxonomy import ExerciseInfo, normalize_equipment, rank_backup_candidates
-from app.hevy.client import HevyClient
+from app.engine.taxonomy import (
+    ExerciseInfo,
+    infer_effective_equipment,
+    normalize_equipment,
+    rank_backup_candidates,
+)
+from app.hevy.client import HevyAPIError, HevyClient
 
 BACKUP_FOLDER_TITLE = "BusyGym Backups"
+FREE_TIER_ROUTINE_LIMIT = 4
 
 
 def get_user_equipment(user: User) -> list[str]:
@@ -57,7 +64,7 @@ def load_user_catalog(session: Session, user_id: str) -> list[ExerciseInfo]:
             exercise_type=r.exercise_type,
             primary_muscle=r.primary_muscle_group,
             secondary_muscles=tuple(json.loads(r.secondary_muscle_groups_json or "[]")),
-            equipment=normalize_equipment(r.equipment),
+            equipment=infer_effective_equipment(r.title, r.equipment),
             is_custom=r.is_custom,
         )
         for r in rows
@@ -252,10 +259,28 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
     all_diffs = [asdict(d) for d in diffs_by_template.values()]
     pending_changes = sum(1 for d in diffs_by_template.values() if d.action != "unchanged")
 
+    snapshots = session.exec(
+        select(RoutineSnapshot).where(RoutineSnapshot.user_id == user.id)
+    ).all()
+    active_snapshots = [
+        {
+            "routine_id": snap.routine_id,
+            "original_title": snap.original_title,
+            "applied_title": snap.applied_title,
+            "blocked_equipment": json.loads(snap.blocked_equipment_json or "[]"),
+            "auto_restore_on_workout": snap.auto_restore_on_workout,
+            "created_at": snap.created_at.isoformat(),
+        }
+        for snap in snapshots
+    ]
+
     return {
         "routines": routines_out,
         "note_diffs": all_diffs,
         "pending_note_changes": pending_changes,
+        "active_snapshots": active_snapshots,
+        "routine_limit_reached": (not user.is_pro) and len(routines_out) >= FREE_TIER_ROUTINE_LIMIT,
+        "free_routine_limit": FREE_TIER_ROUTINE_LIMIT,
         "stats": {
             "routine_count": len(routines_out),
             "tracked_exercises": len(perf_map),
@@ -437,14 +462,26 @@ def preview_equipment_fork(
     if not routine:
         raise ValueError("Routine not found")
 
+    # Always fork from the true original routine if a temporary swap is already active.
+    snapshot = session.exec(
+        select(RoutineSnapshot).where(
+            RoutineSnapshot.user_id == user.id,
+            RoutineSnapshot.routine_id == routine_id,
+        )
+    ).first()
+    base_title = snapshot.original_title if snapshot else routine.title
+    base_exercises = json.loads(
+        (snapshot.original_exercises_json if snapshot else routine.exercises_json) or "[]"
+    )
+
     catalog = load_user_catalog(session, user.id)
     perf_map = load_user_performance(session, user.id)
     overrides = load_overrides_map(session, user.id)
     user_eq = set(get_user_equipment(user))
 
     title, items, hevy_payload = build_forked_routine(
-        routine_title=routine.title,
-        routine_exercises=json.loads(routine.exercises_json or "[]"),
+        routine_title=base_title,
+        routine_exercises=base_exercises,
         unavailable_equipment=set(unavailable_equipment),
         user_available_equipment=user_eq,
         catalog=catalog,
@@ -457,6 +494,7 @@ def preview_equipment_fork(
         "title": title,
         "replaced_count": sum(1 for i in items if i.replaced),
         "total_count": len(items),
+        "has_active_snapshot": snapshot is not None,
         "items": [
             {
                 "original_template_id": i.original_template_id,
@@ -475,6 +513,163 @@ def preview_equipment_fork(
         ],
         "hevy_payload": hevy_payload,
     }
+
+
+def _build_hevy_restore_payload(snapshot: RoutineSnapshot) -> dict[str, Any]:
+    raw_exercises = json.loads(snapshot.original_exercises_json or "[]")
+    clean_exercises = [
+        {
+            "exercise_template_id": str(ex.get("exercise_template_id") or ""),
+            "superset_id": ex.get("superset_id"),
+            "rest_seconds": int(ex.get("rest_seconds") or 90),
+            "notes": str(ex.get("notes") or ""),
+            "sets": _sanitize_sets_for_hevy(ex.get("sets") or [], fallback_weight_kg=None),
+        }
+        for ex in raw_exercises
+        if ex.get("exercise_template_id")
+    ]
+    return {
+        "title": snapshot.original_title,
+        "notes": snapshot.original_notes,
+        "exercises": clean_exercises,
+    }
+
+
+async def apply_temporary_swap(
+    session: Session,
+    user: User,
+    *,
+    routine_id: str,
+    unavailable_equipment: list[str],
+    custom_title: str | None = None,
+    auto_restore_on_workout: bool = True,
+) -> dict[str, Any]:
+    """Temporarily replace blocked exercises in-place via PUT /v1/routines/{id} with 1-tap restore."""
+    routine = session.exec(
+        select(UserRoutine).where(
+            UserRoutine.user_id == user.id,
+            UserRoutine.routine_id == routine_id,
+        )
+    ).first()
+    if not routine:
+        raise ValueError("Routine not found")
+
+    preview = preview_equipment_fork(
+        session,
+        user,
+        routine_id=routine_id,
+        unavailable_equipment=unavailable_equipment,
+        custom_title=custom_title,
+    )
+    put_payload = {
+        "title": preview["hevy_payload"]["title"],
+        "notes": preview["hevy_payload"]["notes"],
+        "exercises": preview["hevy_payload"]["exercises"],
+    }
+
+    snapshot = session.exec(
+        select(RoutineSnapshot).where(
+            RoutineSnapshot.user_id == user.id,
+            RoutineSnapshot.routine_id == routine_id,
+        )
+    ).first()
+
+    if not user.is_demo:
+        client = HevyClient(session, user.id)
+        await client.update_routine(routine_id, put_payload)
+
+    if not snapshot:
+        snapshot = RoutineSnapshot(
+            user_id=user.id,
+            routine_id=routine_id,
+            original_title=routine.title,
+            original_notes=routine.notes,
+            original_exercises_json=routine.exercises_json,
+            applied_title=put_payload["title"],
+            blocked_equipment_json=json.dumps(unavailable_equipment),
+            auto_restore_on_workout=auto_restore_on_workout,
+        )
+    else:
+        snapshot.applied_title = put_payload["title"]
+        snapshot.blocked_equipment_json = json.dumps(unavailable_equipment)
+        snapshot.auto_restore_on_workout = auto_restore_on_workout
+    session.add(snapshot)
+
+    routine.title = put_payload["title"]
+    routine.notes = put_payload["notes"]
+    routine.exercises_json = json.dumps(put_payload["exercises"])
+    routine.updated_at = utcnow()
+    session.add(routine)
+    session.commit()
+
+    return {
+        "routine_id": routine_id,
+        "original_title": snapshot.original_title,
+        "applied_title": put_payload["title"],
+        "replaced_count": preview["replaced_count"],
+        "auto_restore_on_workout": auto_restore_on_workout,
+        "demo_mode": user.is_demo,
+    }
+
+
+async def restore_temporary_swap(
+    session: Session,
+    user: User,
+    *,
+    routine_id: str,
+) -> dict[str, Any]:
+    """Restore a temporarily swapped routine back to its exact original snapshot."""
+    snapshot = session.exec(
+        select(RoutineSnapshot).where(
+            RoutineSnapshot.user_id == user.id,
+            RoutineSnapshot.routine_id == routine_id,
+        )
+    ).first()
+    if not snapshot:
+        raise ValueError("No active temporary swap found for this routine")
+
+    restore_payload = _build_hevy_restore_payload(snapshot)
+    if not user.is_demo:
+        client = HevyClient(session, user.id)
+        await client.update_routine(routine_id, restore_payload)
+
+    routine = session.exec(
+        select(UserRoutine).where(
+            UserRoutine.user_id == user.id,
+            UserRoutine.routine_id == routine_id,
+        )
+    ).first()
+    if routine:
+        routine.title = snapshot.original_title
+        routine.notes = snapshot.original_notes
+        routine.exercises_json = snapshot.original_exercises_json
+        routine.updated_at = utcnow()
+        session.add(routine)
+
+    original_title = snapshot.original_title
+    session.delete(snapshot)
+    session.commit()
+
+    return {
+        "routine_id": routine_id,
+        "restored_title": original_title,
+        "demo_mode": user.is_demo,
+    }
+
+
+async def restore_auto_snapshots(session: Session, user: User) -> list[str]:
+    """Restore any active temporary swaps marked for auto-restore after a workout finishes."""
+    snapshots = session.exec(
+        select(RoutineSnapshot).where(
+            RoutineSnapshot.user_id == user.id,
+            RoutineSnapshot.auto_restore_on_workout == True,  # noqa: E712
+        )
+    ).all()
+    restored: list[str] = []
+    for snap in snapshots:
+        res = await restore_temporary_swap(session, user, routine_id=snap.routine_id)
+        restored.append(res["restored_title"])
+    return restored
 
 
 async def push_forked_routine(
@@ -534,7 +729,16 @@ async def push_forked_routine(
     if folder_id is not None:
         payload["folder_id"] = folder_id
 
-    resp = await client.create_routine(payload)
+    try:
+        resp = await client.create_routine(payload)
+    except HevyAPIError as exc:
+        if exc.status_code in {400, 403}:
+            raise RuntimeError(
+                "Hevy rejected creating a new routine (Free accounts are limited to 4 routines). "
+                "Switch to 'Temporary In-Place' mode to swap with 0 extra routine slots."
+            ) from exc
+        raise
+
     routine_obj = (
         resp.get("routine")
         if isinstance(resp, dict) and isinstance(resp.get("routine"), dict)

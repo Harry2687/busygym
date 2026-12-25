@@ -8,6 +8,7 @@ from app.db.models import (
     CachedPinnedNote,
     CachedWorkout,
     ExerciseTemplateRecord,
+    RoutineSnapshot,
     SwapOverride,
     User,
     UserRoutine,
@@ -550,6 +551,7 @@ def seed_demo_user(session: Session) -> User:
 
 def reset_demo_user(session: Session) -> User:
     for model in (
+        RoutineSnapshot,
         WebhookEventLog,
         SwapOverride,
         CachedPinnedNote,
