@@ -11,6 +11,8 @@ from app.api.service import (
     clean_all_busygym_notes,
     compute_dashboard_state,
     get_user_equipment,
+    list_lookup_catalog,
+    lookup_exercise_swaps,
     preview_equipment_fork,
     push_forked_routine,
     restore_temporary_swap,
@@ -55,9 +57,12 @@ class SyncNotesRequest(BaseModel):
 
 class ForkRequest(BaseModel):
     routine_id: str
-    unavailable_equipment: list[str]
+    unavailable_equipment: list[str] = Field(default_factory=list)
     custom_title: str | None = None
     auto_restore_on_workout: bool = True
+    swapped_template_ids: list[str] = Field(default_factory=list)
+    kept_template_ids: list[str] = Field(default_factory=list)
+    backup_selections: dict[str, str] = Field(default_factory=dict)
 
 
 class RestoreRequest(BaseModel):
@@ -164,6 +169,35 @@ def get_dashboard(
     return compute_dashboard_state(session, user)
 
 
+@router.get("/swaps/catalog")
+def get_swap_catalog(
+    user: User = Depends(require_current_user),
+    session: Session = Depends(get_session),
+):
+    return {"items": list_lookup_catalog(session, user)}
+
+
+@router.get("/swaps/lookup")
+def get_swap_lookup(
+    template_id: str,
+    reps: int = 8,
+    exclude_equipment: str = "",
+    user: User = Depends(require_current_user),
+    session: Session = Depends(get_session),
+):
+    excluded = [e.strip() for e in exclude_equipment.split(",") if e.strip()]
+    try:
+        return lookup_exercise_swaps(
+            session,
+            user,
+            template_id=template_id,
+            target_reps=reps,
+            exclude_equipment=excluded,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/swaps/override")
 def update_swap_override(
     body: OverrideRequest,
@@ -258,6 +292,9 @@ def fork_preview(
             routine_id=body.routine_id,
             unavailable_equipment=body.unavailable_equipment,
             custom_title=body.custom_title,
+            swapped_template_ids=body.swapped_template_ids,
+            kept_template_ids=body.kept_template_ids,
+            backup_selections=body.backup_selections,
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -276,6 +313,9 @@ async def fork_push(
             routine_id=body.routine_id,
             unavailable_equipment=body.unavailable_equipment,
             custom_title=body.custom_title,
+            swapped_template_ids=body.swapped_template_ids,
+            kept_template_ids=body.kept_template_ids,
+            backup_selections=body.backup_selections,
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -297,6 +337,9 @@ async def fork_apply_temp(
             unavailable_equipment=body.unavailable_equipment,
             custom_title=body.custom_title,
             auto_restore_on_workout=body.auto_restore_on_workout,
+            swapped_template_ids=body.swapped_template_ids,
+            kept_template_ids=body.kept_template_ids,
+            backup_selections=body.backup_selections,
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -326,6 +369,7 @@ def update_settings(
 ):
     if body.weight_unit in {"kg", "lbs"}:
         user.weight_unit = body.weight_unit
+        user.weight_unit_locked = True
     if body.available_equipment is not None:
         user.available_equipment_json = json.dumps(body.available_equipment)
     if body.max_swaps_per_exercise is not None:

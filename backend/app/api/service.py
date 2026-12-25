@@ -445,6 +445,107 @@ async def clean_all_busygym_notes(session: Session, user: User) -> dict[str, Any
     }
 
 
+def list_lookup_catalog(session: Session, user: User) -> list[dict[str, Any]]:
+    """Return searchable exercise catalog sorted with logged exercises first."""
+    catalog = load_user_catalog(session, user.id)
+    perf_map = load_user_performance(session, user.id)
+    logged_ids = set(perf_map.keys())
+    items = [
+        {
+            "template_id": c.template_id,
+            "title": c.title,
+            "equipment": c.equipment,
+            "primary_muscle": c.primary_muscle,
+            "logged": c.template_id in logged_ids,
+        }
+        for c in catalog
+    ]
+    items.sort(key=lambda x: (not x["logged"], x["title"].lower()))
+    return items
+
+
+def lookup_exercise_swaps(
+    session: Session,
+    user: User,
+    *,
+    template_id: str,
+    target_reps: int = 8,
+    exclude_equipment: list[str] | None = None,
+) -> dict[str, Any]:
+    """Compute calibrated swaps for any catalog exercise, even without saved routines."""
+    catalog = load_user_catalog(session, user.id)
+    catalog_by_id = {c.template_id: c for c in catalog}
+    primary = catalog_by_id.get(template_id)
+    if not primary:
+        raise ValueError("Exercise not found in your Hevy catalog")
+
+    perf_map = load_user_performance(session, user.id)
+    overrides_map = load_overrides_map(session, user.id)
+    logged_ids = set(perf_map.keys())
+    excluded_eq = {normalize_equipment(e) for e in (exclude_equipment or [])}
+    available_eq = set(get_user_equipment(user)) - excluded_eq
+    if not available_eq:
+        available_eq = {"none"}
+
+    reps = max(1, min(int(target_reps), 20))
+    rep_label = str(reps)
+    ov = overrides_map.get(template_id, {})
+    ranked = rank_backup_candidates(
+        primary,
+        catalog,
+        available_equipment=available_eq,
+        logged_template_ids=logged_ids,
+        excluded_ids=set(ov.get("excluded_ids") or []),
+        pinned_ids=list(ov.get("pinned_ids") or []),
+        limit=6,
+        diversify_top=3,
+    )
+
+    pinned_set = set(ov.get("pinned_ids") or [])
+    custom_map = ov.get("custom_by_backup", {})
+    swaps = [
+        calibrate_swap(
+            primary,
+            cand,
+            perf_map=perf_map,
+            catalog_by_id=catalog_by_id,
+            target_reps_lo=reps,
+            target_reps_hi=reps,
+            rep_range_label=rep_label,
+            unit=user.weight_unit,
+            score=sc,
+            reasons=reasons,
+            custom_weight_kg=custom_map.get(cand.template_id, {}).get("custom_weight_kg"),
+            custom_rep_range=custom_map.get(cand.template_id, {}).get("custom_rep_range"),
+            is_pinned=cand.template_id in pinned_set,
+        )
+        for cand, sc, reasons in ranked
+    ]
+
+    primary_perf = perf_map.get(template_id)
+    return {
+        "exercise": {
+            "template_id": primary.template_id,
+            "title": primary.title,
+            "equipment": primary.equipment,
+            "primary_muscle": primary.primary_muscle,
+            "pattern": primary.pattern,
+            "last_logged": (
+                {
+                    "weight_kg": primary_perf.last_weight_kg,
+                    "reps": primary_perf.last_reps,
+                    "days_ago": primary_perf.days_ago,
+                }
+                if primary_perf
+                else None
+            ),
+        },
+        "target_reps": reps,
+        "swaps": [serialize_swap(s) for s in swaps],
+        "pinned_note_block": format_swap_block(swaps[: user.max_swaps_per_exercise]),
+    }
+
+
 def preview_equipment_fork(
     session: Session,
     user: User,
@@ -452,6 +553,9 @@ def preview_equipment_fork(
     routine_id: str,
     unavailable_equipment: list[str],
     custom_title: str | None = None,
+    swapped_template_ids: list[str] | None = None,
+    kept_template_ids: list[str] | None = None,
+    backup_selections: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     routine = session.exec(
         select(UserRoutine).where(
@@ -489,6 +593,9 @@ def preview_equipment_fork(
         overrides_by_primary=overrides,
         unit=user.weight_unit,
         custom_title=custom_title,
+        swapped_template_ids=set(swapped_template_ids or []),
+        kept_template_ids=set(kept_template_ids or []),
+        backup_selections=backup_selections or {},
     )
     return {
         "title": title,
@@ -507,6 +614,7 @@ def preview_equipment_fork(
                 "rest_seconds": i.rest_seconds,
                 "sets": i.sets,
                 "swap": serialize_swap(i.calibrated_swap) if i.calibrated_swap else None,
+                "alternatives": [serialize_swap(alt) for alt in i.alternatives],
                 "note": i.note,
             }
             for i in items
@@ -543,6 +651,9 @@ async def apply_temporary_swap(
     unavailable_equipment: list[str],
     custom_title: str | None = None,
     auto_restore_on_workout: bool = True,
+    swapped_template_ids: list[str] | None = None,
+    kept_template_ids: list[str] | None = None,
+    backup_selections: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Temporarily replace blocked exercises in-place via PUT /v1/routines/{id} with 1-tap restore."""
     routine = session.exec(
@@ -560,6 +671,9 @@ async def apply_temporary_swap(
         routine_id=routine_id,
         unavailable_equipment=unavailable_equipment,
         custom_title=custom_title,
+        swapped_template_ids=swapped_template_ids,
+        kept_template_ids=kept_template_ids,
+        backup_selections=backup_selections,
     )
     put_payload = {
         "title": preview["hevy_payload"]["title"],
@@ -679,6 +793,9 @@ async def push_forked_routine(
     routine_id: str,
     unavailable_equipment: list[str],
     custom_title: str | None = None,
+    swapped_template_ids: list[str] | None = None,
+    kept_template_ids: list[str] | None = None,
+    backup_selections: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     preview = preview_equipment_fork(
         session,
@@ -686,6 +803,9 @@ async def push_forked_routine(
         routine_id=routine_id,
         unavailable_equipment=unavailable_equipment,
         custom_title=custom_title,
+        swapped_template_ids=swapped_template_ids,
+        kept_template_ids=kept_template_ids,
+        backup_selections=backup_selections,
     )
     payload = dict(preview["hevy_payload"])
 

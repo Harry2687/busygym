@@ -37,6 +37,43 @@ def test_demo_end_to_end_flow_and_webhook_endpoint():
         assert len(dash["routines"]) >= 3
         assert dash["pending_note_changes"] > 0
 
+        # Verify Demo Mode bilateral dumbbell calibration uses Hevy combined totals (~64 kg / 32 ea)
+        push_routine = next(r for r in dash["routines"] if r["routine_id"] == "demo_routine_push")
+        bench_ex = next(
+            e for e in push_routine["exercises"] if e["exercise_template_id"] == "tpl_bench_bb"
+        )
+        db_bench_swap = next(
+            s for s in bench_ex["swaps"] if s["backup_template_id"] == "tpl_bench_db"
+        )
+        assert db_bench_swap["display_weight"] == 64.0
+        assert db_bench_swap["per_hand"] is True
+
+        # Quick Swap Catalog & Lookup work independently of saved routines
+        catalog_res = client.get("/api/swaps/catalog").json()
+        assert len(catalog_res["items"]) >= 40
+        assert catalog_res["items"][0]["logged"] is True
+
+        lookup_res = client.get(
+            "/api/swaps/lookup", params={"template_id": "tpl_bench_bb", "reps": 8}
+        ).json()
+        assert lookup_res["exercise"]["template_id"] == "tpl_bench_bb"
+        assert len(lookup_res["swaps"]) >= 2
+        assert "--- BusyGym Swaps ---" in lookup_res["pinned_note_block"]
+
+        # Per-exercise manual swap and backup selection in Forker preview
+        manual_fork = client.post(
+            "/api/fork/preview",
+            json={
+                "routine_id": "demo_routine_push",
+                "unavailable_equipment": [],
+                "swapped_template_ids": ["tpl_bench_bb"],
+                "backup_selections": {"tpl_bench_bb": "tpl_chest_press_mach"},
+            },
+        ).json()
+        assert manual_fork["replaced_count"] == 1
+        assert manual_fork["items"][0]["final_template_id"] == "tpl_chest_press_mach"
+        assert len(manual_fork["items"][0]["alternatives"]) >= 1
+
         # Verify Bench Press personal note is preserved in diff
         bench_diff = next(
             d for d in dash["note_diffs"] if d["exercise_template_id"] == "tpl_bench_bb"

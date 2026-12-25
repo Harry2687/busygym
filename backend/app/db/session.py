@@ -28,6 +28,12 @@ def init_db() -> None:
             cols = {row[1] for row in conn.execute(text("PRAGMA table_info(user)")).fetchall()}
             if cols and "is_pro" not in cols:
                 conn.execute(text("ALTER TABLE user ADD COLUMN is_pro BOOLEAN NOT NULL DEFAULT 0"))
+            if cols and "weight_unit_locked" not in cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE user ADD COLUMN weight_unit_locked BOOLEAN NOT NULL DEFAULT 0"
+                    )
+                )
 
 
 def get_session() -> Generator[Session, None, None]:

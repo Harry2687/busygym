@@ -247,3 +247,75 @@ def test_equipment_outage_routine_forker():
     assert items[0].final_equipment != "barbell"
     assert items[1].replaced is False
     assert len(payload["exercises"]) == 2
+
+
+def test_forker_single_station_swap_keep_backup_selection_and_warmup_rounding():
+    catalog = _sample_catalog()
+    perf = build_performance_map(
+        [
+            {
+                "workout_id": "w1",
+                "start_time": datetime.now(UTC) - timedelta(days=3),
+                "exercises": [
+                    {
+                        "exercise_template_id": "bb_bench",
+                        "sets": [{"type": "normal", "weight_kg": 82.5, "reps": 8}],
+                    }
+                ],
+            }
+        ]
+    )
+    # Swap only Bench Press manually without blocking all barbells, and pick Machine Chest Press.
+    title, items, payload = build_forked_routine(
+        routine_title="Push A",
+        routine_exercises=[
+            {
+                "exercise_template_id": "bb_bench",
+                "rest_seconds": 120,
+                "sets": [
+                    {"type": "warmup", "weight_kg": 40, "reps": 10},
+                    {"type": "normal", "weight_kg": 82.5, "reps": 8},
+                ],
+            },
+            {
+                "exercise_template_id": "bb_squat",
+                "rest_seconds": 180,
+                "sets": [{"type": "normal", "weight_kg": 100, "reps": 6}],
+            },
+        ],
+        unavailable_equipment=set(),
+        user_available_equipment={"barbell", "dumbbell", "machine", "cable"},
+        catalog=catalog,
+        perf_map=perf,
+        overrides_by_primary={},
+        unit="kg",
+        swapped_template_ids={"bb_bench"},
+        backup_selections={"bb_bench": "mach_chest"},
+    )
+    assert title == "Push A (1 Swapped)"
+    assert items[0].replaced is True
+    assert items[0].final_template_id == "mach_chest"
+    assert items[1].replaced is False
+    # Warmup set must be rounded to a realistic gym increment (multiple of 2.5 kg or 5 kg).
+    warmup_weight = payload["exercises"][0]["sets"][0]["weight_kg"]
+    assert warmup_weight is not None and (warmup_weight * 10) % 25 == 0
+
+    # Forced keep overrides equipment outage block.
+    _, kept_items, _ = build_forked_routine(
+        routine_title="Push A",
+        routine_exercises=[
+            {
+                "exercise_template_id": "bb_bench",
+                "rest_seconds": 120,
+                "sets": [{"type": "normal", "weight_kg": 82.5, "reps": 8}],
+            }
+        ],
+        unavailable_equipment={"barbell"},
+        user_available_equipment={"barbell", "dumbbell", "machine"},
+        catalog=catalog,
+        perf_map=perf,
+        overrides_by_primary={},
+        unit="kg",
+        kept_template_ids={"bb_bench"},
+    )
+    assert kept_items[0].replaced is False

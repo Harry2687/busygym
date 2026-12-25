@@ -67,7 +67,8 @@ async def sync_user_account(
     try:
         user_info = await client.get_user_info()
         if user_info:
-            user.weight_unit = _extract_weight_unit(user_info)
+            if not user.weight_unit_locked:
+                user.weight_unit = _extract_weight_unit(user_info)
             user.is_pro = _extract_is_pro(user_info)
             if user_info.get("name") and user.username == "hevy_user":
                 user.username = str(user_info["name"])

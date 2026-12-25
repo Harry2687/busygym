@@ -442,20 +442,20 @@ def seed_demo_user(session: Session, user_id: str | None = None) -> User:
                 {
                     "exercise_template_id": "tpl_bench_db",
                     "sets": [
-                        {"type": "normal", "weight_kg": 32, "reps": 9},
-                        {"type": "normal", "weight_kg": 32, "reps": 8},
+                        {"type": "normal", "weight_kg": 64, "reps": 9},
+                        {"type": "normal", "weight_kg": 64, "reps": 8},
                     ],
                 },
                 {
                     "exercise_template_id": "tpl_incline_db",
                     "sets": [
-                        {"type": "normal", "weight_kg": 26, "reps": 10},
-                        {"type": "normal", "weight_kg": 26, "reps": 9},
+                        {"type": "normal", "weight_kg": 52, "reps": 10},
+                        {"type": "normal", "weight_kg": 52, "reps": 9},
                     ],
                 },
                 {
                     "exercise_template_id": "tpl_lat_raise_db",
-                    "sets": [{"type": "normal", "weight_kg": 10, "reps": 14}],
+                    "sets": [{"type": "normal", "weight_kg": 20, "reps": 14}],
                 },
             ],
         ),
@@ -502,7 +502,7 @@ def seed_demo_user(session: Session, user_id: str | None = None) -> User:
                 },
                 {
                     "exercise_template_id": "tpl_db_curl",
-                    "sets": [{"type": "normal", "weight_kg": 14, "reps": 10}],
+                    "sets": [{"type": "normal", "weight_kg": 28, "reps": 10}],
                 },
             ],
         ),
@@ -546,7 +546,7 @@ def seed_demo_user(session: Session, user_id: str | None = None) -> User:
                 },
                 {
                     "exercise_template_id": "tpl_rdl_db",
-                    "sets": [{"type": "normal", "weight_kg": 32, "reps": 10}],
+                    "sets": [{"type": "normal", "weight_kg": 64, "reps": 10}],
                 },
             ],
         ),

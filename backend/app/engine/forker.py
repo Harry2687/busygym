@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.engine.calibration import (
@@ -6,8 +6,14 @@ from app.engine.calibration import (
     ExercisePerformance,
     calibrate_swap,
     extract_routine_rep_target,
+    round_to_equipment_increment,
 )
-from app.engine.taxonomy import ExerciseInfo, normalize_equipment, rank_backup_candidates
+from app.engine.taxonomy import (
+    ExerciseInfo,
+    infer_effective_equipment,
+    normalize_equipment,
+    rank_backup_candidates,
+)
 
 OUTAGE_PRESETS: dict[str, dict[str, Any]] = {
     "no_barbell": {
@@ -46,6 +52,7 @@ class ForkedExerciseItem:
     sets: list[dict[str, Any]]
     calibrated_swap: CalibratedSwap | None
     note: str
+    alternatives: tuple[CalibratedSwap, ...] = field(default_factory=tuple)
 
 
 def build_forked_routine(
@@ -59,14 +66,18 @@ def build_forked_routine(
     overrides_by_primary: dict[str, dict[str, Any]],
     unit: str,
     custom_title: str | None = None,
+    swapped_template_ids: set[str] | None = None,
+    kept_template_ids: set[str] | None = None,
+    backup_selections: dict[str, str] | None = None,
 ) -> tuple[str, list[ForkedExerciseItem], dict[str, Any]]:
-    """Replace blocked equipment in a routine and return preview items plus Hevy POST payload."""
+    """Replace blocked or manually toggled exercises and return preview plus Hevy payload."""
     catalog_by_id = {c.template_id: c for c in catalog}
     logged_ids = set(perf_map.keys())
     blocked = {normalize_equipment(e) for e in unavailable_equipment}
-    allowed = {normalize_equipment(e) for e in user_available_equipment} - blocked
-    if not allowed:
-        allowed = {"none"}
+    user_allowed = {normalize_equipment(e) for e in user_available_equipment}
+    forced_swap = swapped_template_ids or set()
+    forced_keep = kept_template_ids or set()
+    chosen_backups = backup_selections or {}
 
     items: list[ForkedExerciseItem] = []
     hevy_exercises: list[dict[str, Any]] = []
@@ -77,11 +88,13 @@ def build_forked_routine(
         if not info:
             continue
 
-        orig_eq = normalize_equipment(info.equipment)
+        orig_eq = infer_effective_equipment(info.title, info.equipment)
         rest_seconds = int(ex.get("rest_seconds") or 90)
         orig_sets = ex.get("sets") or []
 
-        if orig_eq not in blocked:
+        should_swap = (tid in forced_swap) or (orig_eq in blocked and tid not in forced_keep)
+
+        if not should_swap:
             cleaned_sets = _sanitize_sets_for_hevy(orig_sets, fallback_weight_kg=None)
             items.append(
                 ForkedExerciseItem(
@@ -109,6 +122,14 @@ def build_forked_routine(
             )
             continue
 
+        # For single-station manual swaps, prefer equipment different from the taken station.
+        per_ex_blocked = set(blocked)
+        if tid in forced_swap and orig_eq not in per_ex_blocked:
+            per_ex_blocked.add(orig_eq)
+        allowed = user_allowed - per_ex_blocked
+        if not allowed:
+            allowed = {"none"}
+
         ov = overrides_by_primary.get(tid, {})
         ranked = rank_backup_candidates(
             info,
@@ -117,9 +138,22 @@ def build_forked_routine(
             logged_template_ids=logged_ids,
             excluded_ids=set(ov.get("excluded_ids") or []),
             pinned_ids=list(ov.get("pinned_ids") or []),
-            limit=3,
-            diversify_top=1,
+            limit=4,
+            diversify_top=2,
         )
+
+        # Fallback if excluding orig_eq left no candidates (e.g., same-equipment alternate station).
+        if not ranked and tid in forced_swap:
+            ranked = rank_backup_candidates(
+                info,
+                catalog,
+                available_equipment=user_allowed - blocked or {"none"},
+                logged_template_ids=logged_ids,
+                excluded_ids=set(ov.get("excluded_ids") or []),
+                pinned_ids=list(ov.get("pinned_ids") or []),
+                limit=4,
+                diversify_top=2,
+            )
 
         if not ranked:
             cleaned_sets = _sanitize_sets_for_hevy(orig_sets, fallback_weight_kg=None)
@@ -149,29 +183,49 @@ def build_forked_routine(
             )
             continue
 
-        best_backup, sc, reasons = ranked[0]
         lo, hi, rep_label = extract_routine_rep_target(ex)
         custom_map = ov.get("custom_by_backup", {})
-        custom_ov = custom_map.get(best_backup.template_id, {})
-        calibrated = calibrate_swap(
-            info,
-            best_backup,
-            perf_map=perf_map,
-            catalog_by_id=catalog_by_id,
-            target_reps_lo=lo,
-            target_reps_hi=hi,
-            rep_range_label=rep_label,
-            unit=unit,
-            score=sc,
-            reasons=reasons,
-            custom_weight_kg=custom_ov.get("custom_weight_kg"),
-            custom_rep_range=custom_ov.get("custom_rep_range"),
-            is_pinned=best_backup.template_id in set(ov.get("pinned_ids") or []),
+        pinned_set = set(ov.get("pinned_ids") or [])
+
+        calibrated_options: list[CalibratedSwap] = []
+        for cand, sc, reasons in ranked:
+            custom_ov = custom_map.get(cand.template_id, {})
+            calibrated_options.append(
+                calibrate_swap(
+                    info,
+                    cand,
+                    perf_map=perf_map,
+                    catalog_by_id=catalog_by_id,
+                    target_reps_lo=lo,
+                    target_reps_hi=hi,
+                    rep_range_label=rep_label,
+                    unit=unit,
+                    score=sc,
+                    reasons=reasons,
+                    custom_weight_kg=custom_ov.get("custom_weight_kg"),
+                    custom_rep_range=custom_ov.get("custom_rep_range"),
+                    is_pinned=cand.template_id in pinned_set,
+                )
+            )
+
+        desired_backup_id = chosen_backups.get(tid)
+        calibrated = next(
+            (opt for opt in calibrated_options if opt.backup.template_id == desired_backup_id),
+            calibrated_options[0],
         )
+        best_backup = calibrated.backup
+        final_eq = infer_effective_equipment(best_backup.title, best_backup.equipment)
+        alternatives = tuple(
+            opt for opt in calibrated_options if opt.backup.template_id != best_backup.template_id
+        )
+
         new_sets = _sanitize_sets_for_hevy(
             orig_sets,
             fallback_weight_kg=calibrated.recommended_weight_kg,
             override_weight=True,
+            unit=unit,
+            equipment=final_eq,
+            is_bilateral_pair=calibrated.per_hand,
         )
         swap_note = f"BusyGym swap for {info.title} ({calibrated.confidence_label})"
         items.append(
@@ -182,11 +236,12 @@ def build_forked_routine(
                 replaced=True,
                 final_template_id=best_backup.template_id,
                 final_title=best_backup.title,
-                final_equipment=normalize_equipment(best_backup.equipment),
+                final_equipment=final_eq,
                 rest_seconds=rest_seconds,
                 sets=new_sets,
                 calibrated_swap=calibrated,
                 note=swap_note,
+                alternatives=alternatives,
             )
         )
         hevy_exercises.append(
@@ -199,15 +254,25 @@ def build_forked_routine(
             }
         )
 
-    suffix = ", ".join(sorted(e.replace("_", " ").title() for e in blocked))
-    final_title = (
-        custom_title.strip()
-        if custom_title and custom_title.strip()
-        else f"{routine_title} (No {suffix})"
+    replaced_count = sum(1 for item in items if item.replaced)
+    if custom_title and custom_title.strip():
+        final_title = custom_title.strip()
+    elif blocked:
+        suffix = ", ".join(sorted(e.replace("_", " ").title() for e in blocked))
+        final_title = f"{routine_title} (No {suffix})"
+    elif replaced_count > 0:
+        final_title = f"{routine_title} ({replaced_count} Swapped)"
+    else:
+        final_title = f"{routine_title} (Backup)"
+
+    blocked_summary = (
+        ", ".join(sorted(e.replace("_", " ").title() for e in blocked))
+        if blocked
+        else f"{replaced_count} manual station swap(s)"
     )
     payload = {
         "title": final_title,
-        "notes": f"Generated by BusyGym fallback mode (blocked: {suffix}).",
+        "notes": f"Generated by BusyGym fallback mode ({blocked_summary}).",
         "exercises": hevy_exercises,
     }
     return final_title, items, payload
@@ -218,6 +283,9 @@ def _sanitize_sets_for_hevy(
     *,
     fallback_weight_kg: float | None,
     override_weight: bool = False,
+    unit: str = "kg",
+    equipment: str = "barbell",
+    is_bilateral_pair: bool = False,
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for s in orig_sets:
@@ -225,7 +293,12 @@ def _sanitize_sets_for_hevy(
         weight_kg = s.get("weight_kg")
         if override_weight:
             if set_type == "warmup" and fallback_weight_kg:
-                weight_kg = round(fallback_weight_kg * 0.55, 1)
+                _, weight_kg = round_to_equipment_increment(
+                    fallback_weight_kg * 0.55,
+                    unit,
+                    equipment,
+                    is_bilateral_pair=is_bilateral_pair,
+                )
             else:
                 weight_kg = fallback_weight_kg
         entry: dict[str, Any] = {

@@ -26,6 +26,7 @@ class User(SQLModel, table=True):
     username: str = Field(default="lifter")
     profile_pic: str | None = Field(default=None)
     weight_unit: str = Field(default="kg")
+    weight_unit_locked: bool = Field(default=False)
     is_pro: bool = Field(default=False)
     auto_sync_webhook: bool = Field(default=False)
     available_equipment_json: str = Field(default="[]")
