@@ -137,7 +137,7 @@ def reset_demo(
 ):
     if not user.is_demo:
         raise HTTPException(status_code=400, detail="Only available in Demo Mode")
-    reset_demo_user(session)
+    reset_demo_user(session, user.id)
     return {"ok": True}
 
 

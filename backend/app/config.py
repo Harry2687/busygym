@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     hevy_auth_base: str = "https://hevy.com"
 
     session_secret: str = "dev-insecure-session-secret"
+    token_encryption_key: str = ""
     app_env: str = "development"
     frontend_url: str = "http://localhost:5173"
     backend_url: str = "http://localhost:8000"

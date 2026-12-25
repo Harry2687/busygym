@@ -1,5 +1,6 @@
 import json
-from datetime import timedelta
+import uuid
+from datetime import timedelta, timezone
 
 from sqlmodel import Session, select
 
@@ -16,7 +17,8 @@ from app.db.models import (
     utcnow,
 )
 
-DEMO_USER_ID = "demo_alex_lifts"
+DEMO_MAX_USERS = 40
+DEMO_TTL_HOURS = 24
 
 DEMO_TEMPLATES = [
     ("tpl_bench_bb", "Bench Press (Barbell)", "chest", ["triceps", "shoulders"], "barbell"),
@@ -113,15 +115,61 @@ DEMO_TEMPLATES = [
 ]
 
 
-def seed_demo_user(session: Session) -> User:
-    """Create or refresh a realistic synthetic Hevy account for Demo Mode."""
+def _delete_demo_user(session: Session, demo_id: str) -> None:
+    for model in (
+        RoutineSnapshot,
+        WebhookEventLog,
+        SwapOverride,
+        CachedPinnedNote,
+        CachedWorkout,
+        UserRoutine,
+        ExerciseTemplateRecord,
+    ):
+        rows = session.exec(select(model).where(model.user_id == demo_id)).all()
+        for r in rows:
+            session.delete(r)
+    existing = session.get(User, demo_id)
+    if existing:
+        session.delete(existing)
+
+
+def prune_demo_users(session: Session) -> None:
+    """Delete expired demo sessions and cap active sandboxes to prevent DB growth."""
     now = utcnow()
-    user = session.get(User, DEMO_USER_ID)
-    if user:
-        return user
+    cutoff = now - timedelta(hours=DEMO_TTL_HOURS)
+    demo_users = session.exec(
+        select(User).where(User.is_demo == True).order_by(User.created_at.asc())  # noqa: E712
+    ).all()
+
+    remaining: list[User] = []
+    for du in demo_users:
+        created = du.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if created < cutoff:
+            _delete_demo_user(session, du.id)
+        else:
+            remaining.append(du)
+
+    while len(remaining) >= DEMO_MAX_USERS:
+        oldest = remaining.pop(0)
+        _delete_demo_user(session, oldest.id)
+
+
+def seed_demo_user(session: Session, user_id: str | None = None) -> User:
+    """Create an isolated synthetic Hevy account for Demo Mode."""
+    now = utcnow()
+    if user_id is None:
+        prune_demo_users(session)
+        demo_id = f"demo_{uuid.uuid4().hex[:10]}"
+    else:
+        demo_id = user_id
+        existing = session.get(User, demo_id)
+        if existing:
+            return existing
 
     user = User(
-        id=DEMO_USER_ID,
+        id=demo_id,
         username="alex_lifts (Demo)",
         profile_pic=None,
         weight_unit="kg",
@@ -137,7 +185,7 @@ def seed_demo_user(session: Session) -> User:
     for tid, title, primary, secondary, eq in DEMO_TEMPLATES:
         session.add(
             ExerciseTemplateRecord(
-                user_id=DEMO_USER_ID,
+                user_id=demo_id,
                 template_id=tid,
                 title=title,
                 exercise_type="weight_reps",
@@ -343,7 +391,7 @@ def seed_demo_user(session: Session) -> User:
     for rid, title, exs in routines:
         session.add(
             UserRoutine(
-                user_id=DEMO_USER_ID,
+                user_id=demo_id,
                 routine_id=rid,
                 title=title,
                 exercises_json=json.dumps(exs),
@@ -507,7 +555,7 @@ def seed_demo_user(session: Session) -> User:
     for wid, title, st, exs in workouts:
         session.add(
             CachedWorkout(
-                user_id=DEMO_USER_ID,
+                user_id=demo_id,
                 workout_id=wid,
                 title=title,
                 start_time=st,
@@ -519,7 +567,7 @@ def seed_demo_user(session: Session) -> User:
     # Seed two pre-existing personal pinned notes to prove non-destructive merging.
     session.add(
         CachedPinnedNote(
-            user_id=DEMO_USER_ID,
+            user_id=demo_id,
             note_id="demo_note_bench",
             exercise_template_id="tpl_bench_bb",
             content="Retract scapula, 1s pause on chest. Pinky on inner ring.",
@@ -527,7 +575,7 @@ def seed_demo_user(session: Session) -> User:
     )
     session.add(
         CachedPinnedNote(
-            user_id=DEMO_USER_ID,
+            user_id=demo_id,
             note_id="demo_note_squat",
             exercise_template_id="tpl_squat_bb",
             content="Brace hard before descent. Safety pins on hole 6.",
@@ -536,7 +584,7 @@ def seed_demo_user(session: Session) -> User:
 
     session.add(
         WebhookEventLog(
-            user_id=DEMO_USER_ID,
+            user_id=demo_id,
             workout_id="demo_w5",
             event_type="workout.created",
             status="processed",
@@ -549,21 +597,7 @@ def seed_demo_user(session: Session) -> User:
     return user
 
 
-def reset_demo_user(session: Session) -> User:
-    for model in (
-        RoutineSnapshot,
-        WebhookEventLog,
-        SwapOverride,
-        CachedPinnedNote,
-        CachedWorkout,
-        UserRoutine,
-        ExerciseTemplateRecord,
-    ):
-        rows = session.exec(select(model).where(model.user_id == DEMO_USER_ID)).all()
-        for r in rows:
-            session.delete(r)
-    existing = session.get(User, DEMO_USER_ID)
-    if existing:
-        session.delete(existing)
+def reset_demo_user(session: Session, demo_id: str) -> User:
+    _delete_demo_user(session, demo_id)
     session.commit()
-    return seed_demo_user(session)
+    return seed_demo_user(session, user_id=demo_id)

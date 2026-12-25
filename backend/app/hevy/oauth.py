@@ -13,6 +13,7 @@ from sqlmodel import Session
 from app.config import Settings, get_settings
 from app.db.models import DEFAULT_EQUIPMENT, OAuthToken, User, utcnow
 from app.db.session import get_session
+from app.hevy.crypto import encrypt_token
 from app.hevy.sync import sync_user_account
 
 logger = logging.getLogger(__name__)
@@ -144,16 +145,18 @@ async def oauth_callback(
 
     token = session.get(OAuthToken, user_id)
     expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
+    enc_access = encrypt_token(payload["access_token"], settings)
+    enc_refresh = encrypt_token(payload["refresh_token"], settings)
     if not token:
         token = OAuthToken(
             user_id=user_id,
-            access_token=payload["access_token"],
-            refresh_token=payload["refresh_token"],
+            access_token=enc_access,
+            refresh_token=enc_refresh,
             expires_at=expires_at,
         )
     else:
-        token.access_token = payload["access_token"]
-        token.refresh_token = payload["refresh_token"]
+        token.access_token = enc_access
+        token.refresh_token = enc_refresh
         token.expires_at = expires_at
         token.updated_at = utcnow()
     session.add(token)

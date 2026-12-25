@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from app.config import Settings, get_settings
 from app.db.models import OAuthToken, utcnow
+from app.hevy.crypto import decrypt_token, encrypt_token
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class HevyClient:
             expires_at = expires_at.replace(tzinfo=UTC)
 
         if not force_refresh and expires_at > now + timedelta(seconds=90):
-            return token.access_token
+            return decrypt_token(token.access_token, self.settings)
 
         lock = _get_refresh_lock(self.user_id)
         async with lock:
@@ -58,14 +59,15 @@ class HevyClient:
             if expires_at.tzinfo is None:
                 expires_at = expires_at.replace(tzinfo=UTC)
             if not force_refresh and expires_at > utcnow() + timedelta(seconds=90):
-                return token.access_token
+                return decrypt_token(token.access_token, self.settings)
 
+            plain_refresh = decrypt_token(token.refresh_token, self.settings)
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(
                     f"{self.settings.hevy_auth_base}/api/token",
                     data={
                         "grant_type": "refresh_token",
-                        "refresh_token": token.refresh_token,
+                        "refresh_token": plain_refresh,
                         "client_id": self.settings.hevy_client_id,
                         "client_secret": self.settings.hevy_client_secret,
                     },
@@ -76,14 +78,15 @@ class HevyClient:
                 raise HevyAPIError(resp.status_code, f"Token refresh failed: {resp.text}")
 
             payload = resp.json()
-            token.access_token = payload["access_token"]
+            new_access = payload["access_token"]
+            token.access_token = encrypt_token(new_access, self.settings)
             if payload.get("refresh_token"):
-                token.refresh_token = payload["refresh_token"]
+                token.refresh_token = encrypt_token(payload["refresh_token"], self.settings)
             token.expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
             token.updated_at = utcnow()
             self.session.add(token)
             self.session.commit()
-            return token.access_token
+            return new_access
 
     async def request(
         self,

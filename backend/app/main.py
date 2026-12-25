@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router as api_router
+from app.api.security import SecurityMiddleware
 from app.api.webhooks import router as webhooks_router
 from app.config import REPO_ROOT, get_settings
 from app.db.session import init_db
@@ -23,6 +24,7 @@ async def lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="BusyGym for Hevy", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(SecurityMiddleware)
 
     if not settings.is_production:
         app.add_middleware(
