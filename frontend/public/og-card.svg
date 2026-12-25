@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#0B0D12"/>
+  <rect x="24" y="24" width="1152" height="582" rx="28" fill="#10131A" stroke="#1E2430" stroke-width="1.5"/>
+
+  <!-- Left column: Brand + Copy -->
+  <g transform="translate(72, 72)">
+    <rect width="54" height="54" rx="14" fill="#1D82F5"/>
+    <rect x="8" y="16" width="9" height="22" rx="3.5" stroke="#FFFFFF" stroke-width="3.6"/>
+    <rect x="37" y="16" width="9" height="22" rx="3.5" stroke="#FFFFFF" stroke-width="3.6"/>
+    <path d="M17 22.5H32.5L28.5 18.5M37 31.5H21.5L25.5 35.5" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="72" y="39" fill="#FFFFFF" font-family="Arial Bold" font-size="32" font-weight="700">BUSYGYM</text>
+    <rect x="256" y="12" width="102" height="32" rx="16" fill="#162844" stroke="#2D5A9E" stroke-width="1.2"/>
+    <text x="307" y="33" text-anchor="middle" fill="#69B3FF" font-family="Arial Bold" font-size="14" font-weight="700">for Hevy</text>
+  </g>
+
+  <text x="72" y="218" fill="#FFFFFF" font-family="Arial Bold" font-size="52" font-weight="700">Never lose a set</text>
+  <text x="72" y="282" fill="#FFFFFF" font-family="Arial Bold" font-size="52" font-weight="700">to a crowded gym.</text>
+
+  <text x="72" y="346" fill="#B2BAC8" font-family="Arial" font-size="22">Calibrated backup swaps written straight</text>
+  <text x="72" y="378" fill="#B2BAC8" font-family="Arial" font-size="22">into your Hevy Pinned Notes, plus 1-tap</text>
+  <text x="72" y="410" fill="#B2BAC8" font-family="Arial" font-size="22">temporary outage routines.</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(72, 462)">
+    <rect width="196" height="42" rx="21" fill="#122843" stroke="#2A6EDB" stroke-width="1.2"/>
+    <text x="98" y="26" text-anchor="middle" fill="#69B3FF" font-family="Arial Bold" font-size="15" font-weight="700">No Pro Required</text>
+
+    <rect x="212" width="186" height="42" rx="21" fill="#10291D" stroke="#289448" stroke-width="1.2"/>
+    <text x="305" y="26" text-anchor="middle" fill="#4CE06A" font-family="Arial Bold" font-size="15" font-weight="700">1-Tap Restore</text>
+  </g>
+
+  <text x="72" y="558" fill="#7D8699" font-family="Arial" font-size="17">busygym.harrys-lab.com  ·  Independent Companion for Hevy</text>
+
+  <!-- Right column: Signature Hevy Pinned Note Card -->
+  <g transform="translate(616, 92)">
+    <rect width="512" height="446" rx="26" fill="#18191D" stroke="#2E323C" stroke-width="1.8"/>
+
+    <!-- Card Header -->
+    <text x="32" y="48" fill="#4DA3FF" font-family="Arial Bold" font-size="13" font-weight="700">HEVY PINNED NOTE</text>
+    <text x="32" y="82" fill="#FFFFFF" font-family="Arial Bold" font-size="24" font-weight="700">Bench Press (Barbell)</text>
+    <rect x="402" y="48" width="78" height="34" rx="10" fill="#25272E"/>
+    <text x="441" y="71" text-anchor="middle" fill="#D4D8E1" font-family="Arial Bold" font-size="16" font-weight="700">3 × 8</text>
+    <line x1="32" y1="106" x2="480" y2="106" stroke="#292B32" stroke-width="1.2"/>
+
+    <!-- User Note Box -->
+    <rect x="32" y="126" width="448" height="86" rx="16" fill="#101114" stroke="#262830" stroke-width="1"/>
+    <text x="50" y="152" fill="#8A92A3" font-family="Arial Bold" font-size="12" font-weight="700">YOUR NOTE (UNTOUCHED)</text>
+    <text x="50" y="184" fill="#DCE0E8" font-family="Courier" font-size="15">Retract scapula, 1s pause on chest.</text>
+
+    <!-- BusyGym Swaps Box -->
+    <rect x="32" y="232" width="448" height="150" rx="16" fill="#10233B" stroke="#1D82F5" stroke-width="1.5"/>
+    <text x="50" y="260" fill="#58A9FF" font-family="Arial Bold" font-size="12" font-weight="700">--- BUSYGYM SWAPS ---</text>
+    <text x="50" y="295" fill="#FFFFFF" font-family="Courier" font-size="14.5">- Bench Press (DB): ~64 kg (32/ea) × 8</text>
+    <text x="70" y="316" fill="#4CE06A" font-family="Arial" font-size="13">logged 11d ago · direct history</text>
+    <text x="50" y="348" fill="#FFFFFF" font-family="Courier" font-size="14.5">- Chest Press (Mach): ~67.5 kg × 8</text>
+    <text x="70" y="369" fill="#69B3FF" font-family="Arial" font-size="13">estimated · 0.90x transfer ratio</text>
+
+    <!-- Footer -->
+    <text x="32" y="416" fill="#8A92A3" font-family="Arial" font-size="14">Auto-refreshes via webhook · 1-click clean removal</text>
+  </g>
+</svg>
