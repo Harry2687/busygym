@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+backend/.venv
+backend/.pytest_cache
+backend/.ruff_cache
+backend/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/.vite
+.DS_Store
