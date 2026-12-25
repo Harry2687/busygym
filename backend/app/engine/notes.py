@@ -27,8 +27,10 @@ def format_weight_token(swap: CalibratedSwap) -> str:
     if swap.display_weight is None:
         return "BW" if swap.confidence_label == "bodyweight" else "start light"
     val = f"{swap.display_weight:g}"
-    suffix = "/ea" if swap.per_hand else ""
-    return f"~{val} {swap.unit}{suffix}"
+    if swap.per_hand:
+        each = f"{swap.display_weight / 2:g}"
+        return f"~{val} {swap.unit} ({each}/ea)"
+    return f"~{val} {swap.unit}"
 
 
 def format_swap_block(swaps: list[CalibratedSwap]) -> str:

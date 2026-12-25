@@ -1,99 +1,109 @@
 import json
 import math
+from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import polars as pl
 
-from app.engine.taxonomy import ExerciseInfo, normalize_equipment
+from app.engine.taxonomy import ExerciseInfo, infer_effective_equipment
 
 KG_TO_LBS = 2.20462262185
 DIRECT_HISTORY_MAX_DAYS = 180
 DECAY_HALF_LIFE_DAYS = 90.0
 
-# Evidence-based working-weight transfer ratios (Hevy weight convention: per-hand for bilateral DB).
+# Transfer ratios in Hevy's native weight convention (combined total weight for bilateral DB).
 TRANSFER_RATIOS: dict[tuple[str, str, str], float] = {
-    ("horizontal_press", "barbell", "dumbbell"): 0.39,
-    ("horizontal_press", "dumbbell", "barbell"): 2.50,
-    ("horizontal_press", "barbell", "machine"): 0.88,
-    ("horizontal_press", "machine", "barbell"): 1.10,
-    ("horizontal_press", "barbell", "cable"): 0.32,
-    ("horizontal_press", "dumbbell", "machine"): 2.20,
-    ("horizontal_press", "machine", "dumbbell"): 0.44,
-    ("incline_press", "barbell", "dumbbell"): 0.40,
-    ("incline_press", "dumbbell", "barbell"): 2.45,
-    ("incline_press", "barbell", "machine"): 0.90,
-    ("incline_press", "machine", "barbell"): 1.08,
-    ("incline_press", "dumbbell", "machine"): 2.20,
-    ("incline_press", "machine", "dumbbell"): 0.44,
-    ("vertical_press", "barbell", "dumbbell"): 0.38,
-    ("vertical_press", "dumbbell", "barbell"): 2.55,
+    ("horizontal_press", "barbell", "dumbbell"): 0.80,
+    ("horizontal_press", "dumbbell", "barbell"): 1.22,
+    ("horizontal_press", "barbell", "machine"): 0.90,
+    ("horizontal_press", "machine", "barbell"): 1.08,
+    ("horizontal_press", "barbell", "cable"): 0.65,
+    ("horizontal_press", "dumbbell", "machine"): 1.12,
+    ("horizontal_press", "machine", "dumbbell"): 0.88,
+    ("incline_press", "barbell", "dumbbell"): 0.82,
+    ("incline_press", "dumbbell", "barbell"): 1.20,
+    ("incline_press", "barbell", "machine"): 0.92,
+    ("incline_press", "machine", "barbell"): 1.06,
+    ("incline_press", "dumbbell", "machine"): 1.10,
+    ("incline_press", "machine", "dumbbell"): 0.88,
+    ("vertical_press", "barbell", "dumbbell"): 0.78,
+    ("vertical_press", "dumbbell", "barbell"): 1.24,
     ("vertical_press", "barbell", "machine"): 0.95,
     ("vertical_press", "machine", "barbell"): 1.02,
-    ("vertical_press", "dumbbell", "machine"): 2.40,
-    ("vertical_press", "machine", "dumbbell"): 0.40,
-    ("chest_fly", "cable", "machine"): 1.85,
-    ("chest_fly", "machine", "cable"): 0.50,
-    ("chest_fly", "machine", "dumbbell"): 0.32,
-    ("chest_fly", "dumbbell", "machine"): 2.90,
-    ("chest_fly", "cable", "dumbbell"): 0.65,
-    ("chest_fly", "dumbbell", "cable"): 1.45,
-    ("horizontal_row", "barbell", "dumbbell"): 0.38,
-    ("horizontal_row", "dumbbell", "barbell"): 2.55,
-    ("horizontal_row", "barbell", "cable"): 0.85,
-    ("horizontal_row", "cable", "barbell"): 1.15,
-    ("horizontal_row", "barbell", "machine"): 0.92,
-    ("horizontal_row", "machine", "barbell"): 1.05,
-    ("horizontal_row", "cable", "dumbbell"): 0.44,
-    ("horizontal_row", "dumbbell", "cable"): 2.20,
-    ("horizontal_row", "cable", "machine"): 1.05,
-    ("horizontal_row", "machine", "cable"): 0.92,
-    ("horizontal_row", "machine", "dumbbell"): 0.42,
-    ("horizontal_row", "dumbbell", "machine"): 2.30,
-    ("vertical_pull", "cable", "machine"): 0.98,
+    ("vertical_press", "dumbbell", "machine"): 1.18,
+    ("vertical_press", "machine", "dumbbell"): 0.82,
+    ("chest_fly", "cable", "machine"): 1.65,
+    ("chest_fly", "machine", "cable"): 0.58,
+    ("chest_fly", "machine", "dumbbell"): 0.52,
+    ("chest_fly", "dumbbell", "machine"): 1.80,
+    ("chest_fly", "cable", "dumbbell"): 0.90,
+    ("chest_fly", "dumbbell", "cable"): 1.05,
+    ("horizontal_row", "barbell", "dumbbell"): 0.78,
+    ("horizontal_row", "dumbbell", "barbell"): 1.22,
+    ("horizontal_row", "barbell", "cable"): 0.88,
+    ("horizontal_row", "cable", "barbell"): 1.12,
+    ("horizontal_row", "barbell", "machine"): 0.95,
+    ("horizontal_row", "machine", "barbell"): 1.04,
+    ("horizontal_row", "cable", "dumbbell"): 0.86,
+    ("horizontal_row", "dumbbell", "cable"): 1.12,
+    ("horizontal_row", "cable", "machine"): 1.04,
+    ("horizontal_row", "machine", "cable"): 0.94,
+    ("horizontal_row", "machine", "dumbbell"): 0.84,
+    ("horizontal_row", "dumbbell", "machine"): 1.15,
+    ("vertical_pull", "cable", "machine"): 1.00,
     ("vertical_pull", "machine", "cable"): 1.00,
-    ("squat_compound", "barbell", "machine"): 1.35,
-    ("squat_compound", "machine", "barbell"): 0.72,
-    ("squat_compound", "barbell", "dumbbell"): 0.34,
-    ("squat_compound", "dumbbell", "barbell"): 2.75,
-    ("squat_compound", "barbell", "kettlebell"): 0.34,
-    ("squat_compound", "machine", "dumbbell"): 0.26,
-    ("hip_hinge", "barbell", "dumbbell"): 0.35,
-    ("hip_hinge", "dumbbell", "barbell"): 2.75,
-    ("hip_hinge", "barbell", "kettlebell"): 0.36,
-    ("hip_hinge", "barbell", "machine"): 0.85,
-    ("bicep_curl", "barbell", "dumbbell"): 0.44,
-    ("bicep_curl", "dumbbell", "barbell"): 2.20,
-    ("bicep_curl", "barbell", "cable"): 0.88,
-    ("bicep_curl", "cable", "barbell"): 1.10,
-    ("bicep_curl", "dumbbell", "cable"): 1.95,
-    ("bicep_curl", "cable", "dumbbell"): 0.50,
-    ("bicep_curl", "dumbbell", "machine"): 1.95,
-    ("bicep_curl", "machine", "dumbbell"): 0.50,
-    ("tricep_extension", "cable", "dumbbell"): 0.42,
-    ("tricep_extension", "dumbbell", "cable"): 2.30,
+    ("squat_compound", "barbell", "machine"): 1.45,
+    ("squat_compound", "machine", "barbell"): 0.68,
+    ("squat_compound", "barbell", "dumbbell"): 0.42,
+    ("squat_compound", "dumbbell", "barbell"): 2.00,
+    ("squat_compound", "barbell", "kettlebell"): 0.36,
+    ("squat_compound", "machine", "dumbbell"): 0.30,
+    ("hip_hinge", "barbell", "dumbbell"): 0.72,
+    ("hip_hinge", "dumbbell", "barbell"): 1.32,
+    ("hip_hinge", "barbell", "kettlebell"): 0.45,
+    ("hip_hinge", "barbell", "machine"): 0.95,
+    ("hip_hinge", "dumbbell", "machine"): 1.25,
+    ("bicep_curl", "barbell", "dumbbell"): 0.88,
+    ("bicep_curl", "dumbbell", "barbell"): 1.12,
+    ("bicep_curl", "barbell", "cable"): 0.92,
+    ("bicep_curl", "cable", "barbell"): 1.08,
+    ("bicep_curl", "dumbbell", "cable"): 1.02,
+    ("bicep_curl", "cable", "dumbbell"): 0.96,
+    ("bicep_curl", "dumbbell", "machine"): 1.02,
+    ("bicep_curl", "machine", "dumbbell"): 0.96,
+    ("bicep_curl", "barbell", "machine"): 0.95,
+    ("bicep_curl", "machine", "barbell"): 1.05,
+    ("tricep_extension", "cable", "dumbbell"): 0.80,
+    ("tricep_extension", "dumbbell", "cable"): 1.20,
     ("tricep_extension", "barbell", "cable"): 1.05,
     ("tricep_extension", "cable", "barbell"): 0.92,
-    ("tricep_extension", "barbell", "dumbbell"): 0.42,
-    ("tricep_extension", "dumbbell", "barbell"): 2.30,
+    ("tricep_extension", "barbell", "dumbbell"): 0.82,
+    ("tricep_extension", "dumbbell", "barbell"): 1.18,
     ("lateral_raise", "dumbbell", "cable"): 0.85,
     ("lateral_raise", "cable", "dumbbell"): 1.15,
-    ("lateral_raise", "dumbbell", "machine"): 2.60,
-    ("lateral_raise", "machine", "dumbbell"): 0.38,
+    ("lateral_raise", "dumbbell", "machine"): 1.75,
+    ("lateral_raise", "machine", "dumbbell"): 0.55,
+    ("rear_delt", "machine", "dumbbell"): 0.55,
+    ("rear_delt", "dumbbell", "machine"): 1.75,
+    ("rear_delt", "machine", "cable"): 0.65,
+    ("rear_delt", "cable", "machine"): 1.50,
+    ("rear_delt", "cable", "dumbbell"): 0.95,
+    ("rear_delt", "dumbbell", "cable"): 1.05,
 }
 
 GENERIC_EQUIPMENT_RATIOS: dict[tuple[str, str], float] = {
-    ("barbell", "dumbbell"): 0.40,
-    ("dumbbell", "barbell"): 2.40,
+    ("barbell", "dumbbell"): 0.80,
+    ("dumbbell", "barbell"): 1.20,
     ("barbell", "machine"): 0.95,
     ("machine", "barbell"): 1.02,
-    ("barbell", "cable"): 0.85,
-    ("cable", "barbell"): 1.12,
-    ("dumbbell", "machine"): 2.25,
-    ("machine", "dumbbell"): 0.43,
-    ("dumbbell", "cable"): 2.00,
-    ("cable", "dumbbell"): 0.46,
+    ("barbell", "cable"): 0.88,
+    ("cable", "barbell"): 1.10,
+    ("dumbbell", "machine"): 1.12,
+    ("machine", "dumbbell"): 0.86,
+    ("dumbbell", "cable"): 1.05,
+    ("cable", "dumbbell"): 0.92,
     ("cable", "machine"): 1.05,
     ("machine", "cable"): 0.92,
 }
@@ -140,13 +150,19 @@ def project_weight_from_e1rm(e1rm_kg: float, target_reps: float) -> float:
 
 
 def round_to_equipment_increment(
-    weight_kg: float, unit: str, equipment: str
+    weight_kg: float,
+    unit: str,
+    equipment: str,
+    *,
+    is_bilateral_pair: bool = False,
 ) -> tuple[float, float]:
     """Round weight to realistic gym increments in user's unit and return (display, kg)."""
-    eq = normalize_equipment(equipment)
+    eq = equipment.lower()
     if unit == "lbs":
         raw = weight_kg * KG_TO_LBS
-        if eq == "dumbbell" and raw < 25:
+        if eq == "dumbbell" and is_bilateral_pair:
+            step = 10.0 if raw >= 50 else 5.0
+        elif eq == "dumbbell" and raw < 25:
             step = 2.5
         elif eq in {"barbell", "machine", "cable", "dumbbell", "kettlebell", "plates"}:
             step = 5.0
@@ -158,7 +174,8 @@ def round_to_equipment_increment(
     if eq == "kettlebell":
         step = 4.0
     elif eq == "dumbbell":
-        step = 2.0
+        # Round bilateral dumbbell combined totals to multiples of 4 kg (2 kg per dumbbell).
+        step = 4.0 if is_bilateral_pair else 2.0
     elif eq in {"machine", "cable"} and weight_kg >= 40:
         step = 5.0
     else:
@@ -187,14 +204,14 @@ def build_performance_map(
     now: datetime | None = None,
 ) -> dict[str, ExercisePerformance]:
     """Compute time-decayed e1RM and recency stats per exercise using Polars."""
-    ref_now = now or datetime.now(UTC)
+    ref_now = now or datetime.now(timezone.utc)
     rows: list[dict[str, Any]] = []
 
     for w in workouts:
         start_time = w.get("start_time")
         if isinstance(start_time, str):
             try:
-                dt = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
+                dt = datetime.fromisoformat(start_time)
             except ValueError:
                 dt = ref_now
         elif isinstance(start_time, datetime):
@@ -202,7 +219,7 @@ def build_performance_map(
         else:
             dt = ref_now
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
+            dt = dt.replace(tzinfo=timezone.utc)
 
         days_ago = max(0, int((ref_now - dt).total_seconds() // 86400))
         exercises = w.get("exercises")
@@ -246,7 +263,6 @@ def build_performance_map(
 
     df = pl.DataFrame(rows)
 
-    # Take top working set per workout session so backoff sets don't dilute strength estimates.
     per_session = (
         df.sort(["template_id", "days_ago", "e1rm_kg"], descending=[False, False, True])
         .group_by(["template_id", "workout_id", "days_ago"])
@@ -288,8 +304,10 @@ def build_performance_map(
 
 
 def extract_routine_rep_target(exercise_dict: dict[str, Any]) -> tuple[int, int, str]:
-    """Infer target working rep range from a routine exercise's sets."""
-    reps_list: list[int] = []
+    """Infer target working rep range from a routine exercise's sets, ignoring outlier singles."""
+    explicit_ranges: list[tuple[int, int]] = []
+    single_reps: list[int] = []
+
     for s in exercise_dict.get("sets") or []:
         if str(s.get("type") or "normal").lower() == "warmup":
             continue
@@ -297,35 +315,57 @@ def extract_routine_rep_target(exercise_dict: dict[str, Any]) -> tuple[int, int,
         if isinstance(rep_range, dict):
             start = rep_range.get("start")
             end = rep_range.get("end")
-            if isinstance(start, int) and start > 0:
-                reps_list.append(start)
-            if isinstance(end, int) and end > 0:
-                reps_list.append(end)
+            if isinstance(start, int) and isinstance(end, int) and start > 0 and end > 0:
+                explicit_ranges.append((min(start, end), max(start, end)))
         elif isinstance(s.get("reps"), int) and s["reps"] > 0:
-            reps_list.append(int(s["reps"]))
+            single_reps.append(int(s["reps"]))
 
-    if not reps_list:
+    if explicit_ranges:
+        lo, hi = Counter(explicit_ranges).most_common(1)[0][0]
+        return lo, hi, str(lo) if lo == hi else f"{lo}-{hi}"
+
+    if not single_reps:
         return 8, 10, "8-10"
-    lo, hi = min(reps_list), max(reps_list)
+
+    single_reps.sort()
+    lo, hi = single_reps[0], single_reps[-1]
+    if hi - lo > 4 and len(single_reps) >= 3:
+        # Drop extreme warm-up or heavy-single outliers when most working sets cluster together.
+        trimmed = single_reps[1:-1] if len(single_reps) >= 4 else single_reps[1:]
+        lo, hi = min(trimmed), max(trimmed)
+
     if lo == hi:
         return lo, hi, str(lo)
     return lo, hi, f"{lo}-{hi}"
 
 
 def _lookup_transfer_ratio(pattern: str, src: ExerciseInfo, dst: ExerciseInfo) -> float | None:
-    src_eq = normalize_equipment(src.equipment)
-    dst_eq = normalize_equipment(dst.equipment)
-    if dst_eq == "none":
+    src_eq = infer_effective_equipment(src.title, src.equipment)
+    dst_eq = infer_effective_equipment(dst.title, dst.equipment)
+    if dst_eq in {"none", "resistance_band", "suspension"}:
+        return None
+    if src.is_weighted_bodyweight or dst.is_weighted_bodyweight:
         return None
     if src_eq == dst_eq:
         return 0.95
+
     ratio = TRANSFER_RATIOS.get((pattern, src_eq, dst_eq))
-    if ratio is not None:
-        return ratio
-    # Adjust if a single-implement DB exercise (like Goblet Squat) is involved.
-    if dst_eq == "dumbbell" and not dst.is_per_hand and src_eq == "barbell":
-        return 0.35
-    return GENERIC_EQUIPMENT_RATIOS.get((src_eq, dst_eq))
+    if ratio is None:
+        ratio = GENERIC_EQUIPMENT_RATIOS.get((src_eq, dst_eq))
+    if ratio is None:
+        return None
+
+    # Adjust when converting between a bilateral pair (combined weight) and a single-arm DB lift.
+    src_single_db = src_eq == "dumbbell" and not src.is_per_hand
+    dst_single_db = dst_eq == "dumbbell" and not dst.is_per_hand
+    if dst_single_db and not src_single_db and src_eq != "barbell":
+        ratio *= 0.5
+    elif dst_single_db and src_eq == "barbell" and pattern not in {"squat_compound"}:
+        ratio *= 0.5
+    elif src_single_db and not dst_single_db:
+        ratio *= 1.8
+
+    return ratio
 
 
 def calibrate_swap(
@@ -348,9 +388,12 @@ def calibrate_swap(
     final_rep_label = custom_rep_range or rep_range_label
     mid_reps = (target_reps_lo + target_reps_hi) / 2.0
     per_hand = backup.is_per_hand
+    backup_eq = infer_effective_equipment(backup.title, backup.equipment)
 
     if custom_weight_kg is not None and custom_weight_kg > 0:
-        disp, kg = round_to_equipment_increment(custom_weight_kg, unit, backup.equipment)
+        disp, kg = round_to_equipment_increment(
+            custom_weight_kg, unit, backup_eq, is_bilateral_pair=per_hand
+        )
         return CalibratedSwap(
             backup=backup,
             tier="custom",
@@ -366,7 +409,7 @@ def calibrate_swap(
             is_pinned=is_pinned,
         )
 
-    if normalize_equipment(backup.equipment) == "none":
+    if backup_eq == "none":
         return CalibratedSwap(
             backup=backup,
             tier="direct" if backup.template_id in perf_map else "uncalibrated",
@@ -386,7 +429,9 @@ def calibrate_swap(
     direct_perf = perf_map.get(backup.template_id)
     if direct_perf and direct_perf.days_ago <= DIRECT_HISTORY_MAX_DAYS:
         projected_kg = project_weight_from_e1rm(direct_perf.weighted_e1rm_kg, mid_reps)
-        disp, kg = round_to_equipment_increment(projected_kg, unit, backup.equipment)
+        disp, kg = round_to_equipment_increment(
+            projected_kg, unit, backup_eq, is_bilateral_pair=per_hand
+        )
         when = format_days_ago(direct_perf.days_ago)
         last_disp = round(direct_perf.last_weight_kg * (KG_TO_LBS if unit == "lbs" else 1.0), 1)
         return CalibratedSwap(
@@ -409,25 +454,31 @@ def calibrate_swap(
 
     # Tier 2: Biomechanical transfer from primary lift or another logged same-pattern lift.
     source_candidates: list[tuple[ExerciseInfo, ExercisePerformance]] = []
-    if primary.template_id in perf_map:
+    if primary.template_id in perf_map and not primary.is_weighted_bodyweight:
         source_candidates.append((primary, perf_map[primary.template_id]))
     for tid, perf in perf_map.items():
         if tid in {primary.template_id, backup.template_id}:
             continue
         info = catalog_by_id.get(tid)
-        if info and info.pattern == backup.pattern and perf.days_ago <= DIRECT_HISTORY_MAX_DAYS:
+        if (
+            info
+            and not info.is_weighted_bodyweight
+            and info.pattern == backup.pattern
+            and perf.days_ago <= DIRECT_HISTORY_MAX_DAYS
+        ):
             source_candidates.append((info, perf))
 
     for src_info, src_perf in source_candidates:
         ratio = _lookup_transfer_ratio(backup.pattern, src_info, backup)
         if ratio is None:
             continue
-        # Slight conservative factor (0.94) when unfamiliar with the backup movement.
         est_e1rm_kg = src_perf.weighted_e1rm_kg * ratio * 0.94
         projected_kg = project_weight_from_e1rm(est_e1rm_kg, mid_reps)
         if math.isnan(projected_kg) or projected_kg <= 0:
             continue
-        disp, kg = round_to_equipment_increment(projected_kg, unit, backup.equipment)
+        disp, kg = round_to_equipment_increment(
+            projected_kg, unit, backup_eq, is_bilateral_pair=per_hand
+        )
         src_disp = round(src_perf.last_weight_kg * (KG_TO_LBS if unit == "lbs" else 1.0), 1)
         return CalibratedSwap(
             backup=backup,
@@ -440,7 +491,7 @@ def calibrate_swap(
             confidence_label="est.",
             explanation=(
                 f"Estimated from {src_info.title} ({src_disp:g} {unit} x {src_perf.last_reps}) "
-                f"using a {ratio:.2f}x transfer ratio with a conservative familiarity buffer."
+                f"using a {ratio:.2f}x transfer ratio with a familiarity buffer."
             ),
             score=score,
             reasons=tuple(reasons),
