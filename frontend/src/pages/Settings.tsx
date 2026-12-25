@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  BookOpen,
   ChevronRight,
   Eraser,
   Monitor,
@@ -22,6 +23,7 @@ interface SettingsProps {
   onRefresh: () => Promise<void>;
   onLoggedOut: () => void;
   onOpenPrivacy: () => void;
+  onOpenHowItWorks: () => void;
   onToast: (msg: string, tone?: "success" | "error") => void;
 }
 
@@ -33,6 +35,7 @@ export function Settings({
   onRefresh,
   onLoggedOut,
   onOpenPrivacy,
+  onOpenHowItWorks,
   onToast,
 }: SettingsProps) {
   const [unit, setUnit] = useState<"kg" | "lbs">(user.weight_unit);
@@ -286,6 +289,18 @@ export function Settings({
 
       {/* Grouped iOS-Style Actions Card */}
       <div className="hevy-card divide-y divide-[var(--hevy-divider)] overflow-hidden rounded-2xl">
+        <button
+          type="button"
+          onClick={onOpenHowItWorks}
+          className="flex w-full items-center justify-between px-5 py-4 text-left text-[14px] font-medium text-[var(--hevy-text)] transition hover:bg-[var(--hevy-inset)] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-3">
+            <BookOpen className="h-[18px] w-[18px] text-[var(--hevy-blue)]" />
+            How Calibration Works
+          </span>
+          <ChevronRight className="h-4 w-4 text-[var(--hevy-text-muted)]" />
+        </button>
+
         <button
           type="button"
           onClick={onOpenPrivacy}

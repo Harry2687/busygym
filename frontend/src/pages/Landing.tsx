@@ -10,6 +10,7 @@ interface LandingProps {
   onToggleTheme: () => void;
   onEnterDemo: () => void;
   onOpenPrivacy: () => void;
+  onOpenHowItWorks: () => void;
 }
 
 export function Landing({
@@ -20,6 +21,7 @@ export function Landing({
   onToggleTheme,
   onEnterDemo,
   onOpenPrivacy,
+  onOpenHowItWorks,
 }: LandingProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--hevy-canvas)] text-[var(--hevy-text)]">
@@ -36,6 +38,13 @@ export function Landing({
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggleButton resolved={resolvedTheme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              onClick={onOpenHowItWorks}
+              className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+            >
+              How it works
+            </button>
             <button
               type="button"
               onClick={onOpenPrivacy}

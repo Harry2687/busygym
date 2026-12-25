@@ -18,6 +18,7 @@ import {
   ThemeToggleButton,
   UserAvatar,
 } from "./components/HevyUI";
+import { HowItWorksModal } from "./components/HowItWorksModal";
 import { Dashboard } from "./pages/Dashboard";
 import { Landing } from "./pages/Landing";
 import { Privacy } from "./pages/Privacy";
@@ -52,6 +53,7 @@ export function App() {
   const [selectedRoutineId, setSelectedRoutineId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showPublicPrivacy, setShowPublicPrivacy] = useState(false);
+  const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
   const urlError = new URLSearchParams(window.location.search).get("error");
@@ -154,15 +156,19 @@ export function App() {
       );
     }
     return (
-      <Landing
-        oauthConfigured={!!me?.oauth_configured}
-        errorMsg={urlError}
-        loadingDemo={loadingDemo}
-        resolvedTheme={resolvedTheme}
-        onToggleTheme={toggleTheme}
-        onEnterDemo={handleEnterDemo}
-        onOpenPrivacy={() => setShowPublicPrivacy(true)}
-      />
+      <>
+        <Landing
+          oauthConfigured={!!me?.oauth_configured}
+          errorMsg={urlError}
+          loadingDemo={loadingDemo}
+          resolvedTheme={resolvedTheme}
+          onToggleTheme={toggleTheme}
+          onEnterDemo={handleEnterDemo}
+          onOpenPrivacy={() => setShowPublicPrivacy(true)}
+          onOpenHowItWorks={() => setShowHowItWorks(true)}
+        />
+        {showHowItWorks && <HowItWorksModal onClose={() => setShowHowItWorks(false)} />}
+      </>
     );
   }
 
@@ -451,6 +457,7 @@ export function App() {
                 onSelectRoutine={setSelectedRoutineId}
                 searchQuery={searchQuery}
                 onRefresh={loadState}
+                onOpenHowItWorks={() => setShowHowItWorks(true)}
                 onToast={showToast}
               />
             )}
@@ -473,11 +480,14 @@ export function App() {
                 onRefresh={loadState}
                 onLoggedOut={loadState}
                 onOpenPrivacy={() => setTab("privacy")}
+                onOpenHowItWorks={() => setShowHowItWorks(true)}
                 onToast={showToast}
               />
             )}
             {tab === "privacy" && <Privacy onBack={() => setTab("settings")} />}
           </main>
+
+          {showHowItWorks && <HowItWorksModal onClose={() => setShowHowItWorks(false)} />}
 
           {/* Desktop Right Rail (Mirrors Hevy Web Profile & Suggested Rail) */}
           {showRightRail && (

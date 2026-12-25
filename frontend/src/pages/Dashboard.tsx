@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -20,6 +21,7 @@ import {
   formatSwapWeight,
 } from "../api/client";
 import { EquipmentAvatar } from "../components/HevyUI";
+import { QuickSwapPanel } from "../components/QuickSwapPanel";
 
 interface DashboardProps {
   data: DashboardResponse;
@@ -29,6 +31,7 @@ interface DashboardProps {
   onSelectRoutine: (id: string) => void;
   searchQuery: string;
   onRefresh: () => Promise<void>;
+  onOpenHowItWorks: () => void;
   onToast: (msg: string, tone?: "success" | "error") => void;
 }
 
@@ -64,6 +67,7 @@ export function Dashboard({
   onSelectRoutine,
   searchQuery,
   onRefresh,
+  onOpenHowItWorks,
   onToast,
 }: DashboardProps) {
   const [expandedSwapKey, setExpandedSwapKey] = useState<string | null>(null);
@@ -205,10 +209,20 @@ export function Dashboard({
       {/* Desktop Sync Callout Bar */}
       <div className="hevy-card hidden items-center justify-between gap-4 rounded-2xl px-5 py-3.5 md:flex">
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-[var(--hevy-text)]">
-            {changedDiffs.length > 0
-              ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready for Hevy`
-              : "All pinned notes are synced"}
+          <div className="flex items-center gap-2.5 text-[13px] font-semibold text-[var(--hevy-text)]">
+            <span>
+              {changedDiffs.length > 0
+                ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready for Hevy`
+                : "All pinned notes are synced"}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenHowItWorks}
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--hevy-blue)] hover:underline cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              How it works
+            </button>
           </div>
           <div className="text-[12px] text-[var(--hevy-text-secondary)]">
             Click any backup row to inspect calibration math, edit target weight, or swap exercises.
@@ -228,54 +242,66 @@ export function Dashboard({
       </div>
 
       {data.routines.length === 0 ? (
-        <div className="hevy-card rounded-2xl p-10 text-center">
-          <p className="text-[15px] font-semibold text-[var(--hevy-text)]">No Hevy routines found</p>
-          <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
-            Create a routine in Hevy, then tap Sync to generate calibrated backups.
-          </p>
+        <div className="space-y-4">
+          <div className="hevy-card rounded-2xl p-8 text-center">
+            <p className="text-[15px] font-semibold text-[var(--hevy-text)]">
+              No saved Hevy routines yet
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
+              You can still look up calibrated swaps for any exercise below, or create a routine in
+              Hevy and tap Sync to auto-fill Pinned Notes.
+            </p>
+          </div>
+          <QuickSwapPanel defaultOpen onToast={onToast} />
         </div>
       ) : activeRoutine && visibleExercises.length === 0 ? (
-        <div className="hevy-card rounded-2xl p-8 text-center">
-          <p className="text-[14px] font-semibold text-[var(--hevy-text)]">
-            No exercises matching &ldquo;{searchQuery}&rdquo;
-          </p>
-          <p className="mt-1 text-[12px] text-[var(--hevy-text-secondary)]">
-            Try switching routines or clearing your search filter.
-          </p>
+        <div className="space-y-4">
+          <div className="hevy-card rounded-2xl p-8 text-center">
+            <p className="text-[14px] font-semibold text-[var(--hevy-text)]">
+              No routine exercises matching &ldquo;{searchQuery}&rdquo;
+            </p>
+            <p className="mt-1 text-[12px] text-[var(--hevy-text-secondary)]">
+              Try switching routines, clearing your filter, or searching the full catalog below.
+            </p>
+          </div>
+          <QuickSwapPanel defaultOpen onToast={onToast} />
         </div>
       ) : (
-        activeRoutine && (
-          <div className="space-y-4">
-            {visibleExercises.map((ex) => (
-              <ExerciseCard
-                key={`${activeRoutine.routine_id}-${ex.exercise_template_id}`}
-                ex={ex}
-                weightUnit={weightUnit}
-                expandedSwapKey={expandedSwapKey}
-                showAlts={expandedAltsId === ex.exercise_template_id}
-                weightInput={weightInput}
-                busyKey={busyKey}
-                onToggleSwap={(key, currentWeight) => {
-                  if (expandedSwapKey === key) {
-                    setExpandedSwapKey(null);
-                  } else {
-                    setExpandedSwapKey(key);
-                    setWeightInput(currentWeight !== null ? String(currentWeight) : "");
+        <>
+          <QuickSwapPanel onToast={onToast} />
+          {activeRoutine && (
+            <div className="space-y-4">
+              {visibleExercises.map((ex) => (
+                <ExerciseCard
+                  key={`${activeRoutine.routine_id}-${ex.exercise_template_id}`}
+                  ex={ex}
+                  weightUnit={weightUnit}
+                  expandedSwapKey={expandedSwapKey}
+                  showAlts={expandedAltsId === ex.exercise_template_id}
+                  weightInput={weightInput}
+                  busyKey={busyKey}
+                  onToggleSwap={(key, currentWeight) => {
+                    if (expandedSwapKey === key) {
+                      setExpandedSwapKey(null);
+                    } else {
+                      setExpandedSwapKey(key);
+                      setWeightInput(currentWeight !== null ? String(currentWeight) : "");
+                    }
+                  }}
+                  onWeightInputChange={setWeightInput}
+                  onSaveWeight={handleSaveWeight}
+                  onOverride={handleOverride}
+                  onToggleAlts={() =>
+                    setExpandedAltsId((prev) =>
+                      prev === ex.exercise_template_id ? null : ex.exercise_template_id,
+                    )
                   }
-                }}
-                onWeightInputChange={setWeightInput}
-                onSaveWeight={handleSaveWeight}
-                onOverride={handleOverride}
-                onToggleAlts={() =>
-                  setExpandedAltsId((prev) =>
-                    prev === ex.exercise_template_id ? null : ex.exercise_template_id,
-                  )
-                }
-                onOpenNotePreview={() => setPreviewNoteDiff(ex.note_diff)}
-              />
-            ))}
-          </div>
-        )
+                  onOpenNotePreview={() => setPreviewNoteDiff(ex.note_diff)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Mobile Floating Sync CTA (sits cleanly above floating pill nav) */}

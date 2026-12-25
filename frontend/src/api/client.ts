@@ -103,6 +103,32 @@ export interface DashboardResponse {
   all_equipment: string[];
 }
 
+export interface CatalogExercise {
+  template_id: string;
+  title: string;
+  equipment: string;
+  primary_muscle: string;
+  logged: boolean;
+}
+
+export interface SwapLookupResponse {
+  exercise: {
+    template_id: string;
+    title: string;
+    equipment: string;
+    primary_muscle: string;
+    pattern: string;
+    last_logged: {
+      weight_kg: number;
+      reps: number;
+      days_ago: number;
+    } | null;
+  };
+  target_reps: number;
+  swaps: CalibratedSwap[];
+  pinned_note_block: string;
+}
+
 export interface ForkPreviewItem {
   original_template_id: string;
   original_title: string;
@@ -114,6 +140,7 @@ export interface ForkPreviewItem {
   rest_seconds: number;
   sets: Array<{ type: string; weight_kg: number | null; reps: number | null }>;
   swap: CalibratedSwap | null;
+  alternatives: CalibratedSwap[];
   note: string;
 }
 
@@ -166,6 +193,21 @@ export const api = {
       { method: "POST" },
     ),
   getDashboard: () => apiFetch<DashboardResponse>("/api/dashboard"),
+  getSwapCatalog: () => apiFetch<{ items: CatalogExercise[] }>("/api/swaps/catalog"),
+  lookupSwaps: (params: {
+    template_id: string;
+    reps: number;
+    exclude_equipment?: string[];
+  }) => {
+    const qs = new URLSearchParams({
+      template_id: params.template_id,
+      reps: String(params.reps),
+    });
+    if (params.exclude_equipment && params.exclude_equipment.length > 0) {
+      qs.set("exclude_equipment", params.exclude_equipment.join(","));
+    }
+    return apiFetch<SwapLookupResponse>(`/api/swaps/lookup?${qs.toString()}`);
+  },
   overrideSwap: (payload: {
     primary_template_id: string;
     backup_template_id: string;
@@ -194,6 +236,9 @@ export const api = {
     routine_id: string;
     unavailable_equipment: string[];
     custom_title?: string;
+    swapped_template_ids?: string[];
+    kept_template_ids?: string[];
+    backup_selections?: Record<string, string>;
   }) =>
     apiFetch<ForkPreviewResponse>("/api/fork/preview", {
       method: "POST",
@@ -203,6 +248,9 @@ export const api = {
     routine_id: string;
     unavailable_equipment: string[];
     custom_title?: string;
+    swapped_template_ids?: string[];
+    kept_template_ids?: string[];
+    backup_selections?: Record<string, string>;
   }) =>
     apiFetch<{ routine_id: string; folder_title: string; title: string; demo_mode: boolean }>(
       "/api/fork/push",
@@ -216,6 +264,9 @@ export const api = {
     unavailable_equipment: string[];
     custom_title?: string;
     auto_restore_on_workout?: boolean;
+    swapped_template_ids?: string[];
+    kept_template_ids?: string[];
+    backup_selections?: Record<string, string>;
   }) =>
     apiFetch<{
       routine_id: string;
