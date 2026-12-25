@@ -23,7 +23,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="BusyGym for Hevy", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="BusyGym for Hevy", version="0.2.1", lifespan=lifespan)
     app.add_middleware(SecurityMiddleware)
 
     if not settings.is_production:
@@ -44,12 +44,14 @@ def create_app() -> FastAPI:
         if assets_dir.exists():
             app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-        @app.get("/{full_path:path}")
+        dist_root = FRONTEND_DIST.resolve()
+
+        @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
         def serve_spa(full_path: str):
-            candidate = FRONTEND_DIST / full_path
-            if full_path and candidate.is_file():
+            candidate = (dist_root / full_path).resolve()
+            if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
                 return FileResponse(candidate)
-            return FileResponse(FRONTEND_DIST / "index.html")
+            return FileResponse(dist_root / "index.html")
 
     return app
 

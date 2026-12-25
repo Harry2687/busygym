@@ -28,6 +28,10 @@ import { useTheme } from "./theme";
 
 type Tab = "swaps" | "forker" | "settings" | "privacy";
 
+function isPrivacyPath(): boolean {
+  return window.location.pathname.replace(/\/+$/, "") === "/privacy";
+}
+
 function formatRelativeSync(iso: string | null): string {
   if (!iso) return "Not synced yet";
   const dt = new Date(iso);
@@ -49,10 +53,10 @@ export function App() {
   const [syncing, setSyncing] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
-  const [tab, setTab] = useState<Tab>("swaps");
+  const [tab, setTab] = useState<Tab>(() => (isPrivacyPath() ? "privacy" : "swaps"));
   const [selectedRoutineId, setSelectedRoutineId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [showPublicPrivacy, setShowPublicPrivacy] = useState(false);
+  const [showPublicPrivacy, setShowPublicPrivacy] = useState<boolean>(() => isPrivacyPath());
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
@@ -89,6 +93,39 @@ export function App() {
   useEffect(() => {
     loadState();
   }, [loadState]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const onPrivacy = isPrivacyPath();
+      setShowPublicPrivacy(onPrivacy);
+      setTab((prev) => (onPrivacy ? "privacy" : prev === "privacy" ? "swaps" : prev));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function navigateTab(next: Tab) {
+    setTab(next);
+    if (next === "privacy" && !isPrivacyPath()) {
+      window.history.pushState(null, "", "/privacy");
+    } else if (next !== "privacy" && isPrivacyPath()) {
+      window.history.pushState(null, "", "/");
+    }
+  }
+
+  function openPublicPrivacy() {
+    setShowPublicPrivacy(true);
+    if (!isPrivacyPath()) {
+      window.history.pushState(null, "", "/privacy");
+    }
+  }
+
+  function closePublicPrivacy() {
+    setShowPublicPrivacy(false);
+    if (isPrivacyPath()) {
+      window.history.pushState(null, "", "/");
+    }
+  }
 
   async function handleEnterDemo() {
     setLoadingDemo(true);
@@ -133,7 +170,8 @@ export function App() {
     await fetch("/auth/logout", { method: "POST", credentials: "include" });
     setMe((prev) => (prev ? { ...prev, authenticated: false, user: null } : null));
     setDashboard(null);
-    setTab("swaps");
+    setShowPublicPrivacy(false);
+    navigateTab("swaps");
   }
 
   if (loading) {
@@ -151,7 +189,9 @@ export function App() {
     if (showPublicPrivacy) {
       return (
         <div className="min-h-screen bg-[var(--hevy-canvas)] px-4 py-8 text-[var(--hevy-text)]">
-          <Privacy onBack={() => setShowPublicPrivacy(false)} />
+          <div className="mx-auto max-w-2xl">
+            <Privacy onBack={closePublicPrivacy} />
+          </div>
         </div>
       );
     }
@@ -164,7 +204,7 @@ export function App() {
           resolvedTheme={resolvedTheme}
           onToggleTheme={toggleTheme}
           onEnterDemo={handleEnterDemo}
-          onOpenPrivacy={() => setShowPublicPrivacy(true)}
+          onOpenPrivacy={openPublicPrivacy}
           onOpenHowItWorks={() => setShowHowItWorks(true)}
         />
         {showHowItWorks && <HowItWorksModal onClose={() => setShowHowItWorks(false)} />}
@@ -216,7 +256,7 @@ export function App() {
           {/* Brand Lockup */}
           <button
             type="button"
-            onClick={() => setTab("swaps")}
+            onClick={() => navigateTab("swaps")}
             className="flex items-center gap-2 px-1.5 py-1 text-left cursor-pointer"
           >
             <BrandMark className="h-6 w-6 text-[var(--hevy-text)]" />
@@ -233,7 +273,7 @@ export function App() {
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
-                if (tab !== "swaps") setTab("swaps");
+                if (tab !== "swaps") navigateTab("swaps");
               }}
               placeholder="Search exercises"
               className="w-full rounded-xl bg-[var(--hevy-subtle)] py-2 pl-9 pr-8 text-[13px] text-[var(--hevy-text)] placeholder:text-[var(--hevy-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--hevy-blue)]/30"
@@ -259,7 +299,7 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
+                  onClick={() => navigateTab(item.id)}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[14px] transition cursor-pointer ${
                     active
                       ? "bg-[var(--hevy-blue-soft)] font-semibold text-[var(--hevy-blue)]"
@@ -499,12 +539,12 @@ export function App() {
                 onThemeChange={setThemePreference}
                 onRefresh={loadState}
                 onLoggedOut={loadState}
-                onOpenPrivacy={() => setTab("privacy")}
+                onOpenPrivacy={() => navigateTab("privacy")}
                 onOpenHowItWorks={() => setShowHowItWorks(true)}
                 onToast={showToast}
               />
             )}
-            {tab === "privacy" && <Privacy onBack={() => setTab("settings")} />}
+            {tab === "privacy" && <Privacy onBack={() => navigateTab("settings")} />}
           </main>
 
           {showHowItWorks && <HowItWorksModal onClose={() => setShowHowItWorks(false)} />}
@@ -638,7 +678,7 @@ export function App() {
         <div className="hevy-glass-nav grid grid-cols-3 rounded-full p-1.5">
           <button
             type="button"
-            onClick={() => setTab("swaps")}
+            onClick={() => navigateTab("swaps")}
             className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition cursor-pointer ${
               tab === "swaps"
                 ? "bg-[var(--hevy-glass-active)] text-[var(--hevy-blue)]"
@@ -658,7 +698,7 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => setTab("forker")}
+            onClick={() => navigateTab("forker")}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition cursor-pointer ${
               tab === "forker"
                 ? "bg-[var(--hevy-glass-active)] text-[var(--hevy-blue)]"
@@ -671,7 +711,7 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => setTab("settings")}
+            onClick={() => navigateTab("settings")}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition cursor-pointer ${
               tab === "settings" || tab === "privacy"
                 ? "bg-[var(--hevy-glass-active)] text-[var(--hevy-blue)]"
