@@ -204,8 +204,8 @@ export function RoutineForker({
   if (data.routines.length === 0) {
     return (
       <div className="hevy-card rounded-2xl p-10 text-center text-[13px] text-[var(--hevy-text-secondary)]">
-        Create a routine in Hevy first to swap around busy equipment, or use Quick Swap Lookup on
-        the Swaps tab for single exercises.
+        Create a routine in Hevy first to adapt around busy equipment, or use Quick Swap Lookup on
+        the Swap Notes tab for single exercises.
       </div>
     );
   }

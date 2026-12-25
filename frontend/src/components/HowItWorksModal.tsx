@@ -86,13 +86,13 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
               4. Non-Destructive Writes &amp; 1-Tap Undo
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Pinned Notes only touch text inside{" "}
+              Swap Notes only touch text inside{" "}
               <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
                 --- BusyGym Swaps ---
               </span>{" "}
-              markers, keeping your personal cues intact. Temporary In-Place Swaps snapshot your
-              routine first (0 extra routine slots, Free-tier safe) and restore in 1 tap or
-              automatically after a{" "}
+              markers, keeping your personal cues intact. Adapt Routine snapshots your workout first
+              in Temporary In-Place mode (0 extra routine slots, Free-tier safe) and restores in 1
+              tap or automatically after a{" "}
               <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
                 workout.created
               </span>{" "}

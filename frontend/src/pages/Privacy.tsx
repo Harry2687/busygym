@@ -45,7 +45,7 @@ export function Privacy({ onBack }: PrivacyProps) {
               <strong className="font-semibold text-[var(--hevy-text)]">
                 Routines (modify-routine):
               </strong>{" "}
-              Read to list your exercises, and written only when you apply or push a backup in the Routine Forker.
+              Read to list your exercises, and written only when you apply or save a backup in Adapt Routine.
             </li>
             <li>
               <strong className="font-semibold text-[var(--hevy-text)]">

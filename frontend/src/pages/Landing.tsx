@@ -1,4 +1,4 @@
-import { ArrowRight, Check, GitFork, ShieldCheck, StickyNote } from "lucide-react";
+import { ArrowRight, Check, ShieldCheck, Shuffle, StickyNote } from "lucide-react";
 import { BrandMark, EquipmentAvatar, ThemeToggleButton } from "../components/HevyUI";
 import { ResolvedTheme } from "../theme";
 
@@ -217,21 +217,21 @@ export function Landing({
               <StickyNote className="h-5 w-5 stroke-[1.9]" />
             </div>
             <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">
-              Safe Pinned Notes
+              Swap Notes
             </h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Preview diffs before syncing. Your existing cues and coaching notes are never overwritten.
+              Auto-synced into your Hevy Pinned Notes for unexpected mid-workout bottlenecks, keeping your own cues intact.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]">
-              <GitFork className="h-5 w-5 stroke-[1.9]" />
+              <Shuffle className="h-5 w-5 stroke-[1.9]" />
             </div>
             <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">
-              Outage Routine Forker
+              Adapt Routine
             </h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Racks full or hotel gym? Swap your routine in-place or push a calibrated copy in one tap.
+              Racks full or hotel gym? Rework a routine before you start in-place or as a copy, with 1-tap restore.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">

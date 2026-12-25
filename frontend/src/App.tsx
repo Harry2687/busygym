@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ClipboardList,
   Dumbbell,
-  GitFork,
   LogOut,
   RefreshCw,
   RotateCcw,
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
+  Shuffle,
   StickyNote,
   X,
 } from "lucide-react";
@@ -175,12 +175,19 @@ export function App() {
   const user = me.user;
   const pageTitle =
     tab === "swaps"
-      ? "Swaps"
+      ? "Swap Notes"
       : tab === "forker"
-        ? "Routine Forker"
+        ? "Adapt Routine"
         : tab === "settings"
           ? "Settings"
           : "Privacy";
+
+  const pageSubtitle =
+    tab === "swaps"
+      ? "Auto-synced into your Hevy notes for unexpected mid-workout bottlenecks."
+      : tab === "forker"
+        ? "Rework a routine before you start when equipment is packed or unavailable."
+        : null;
 
   const showRightRail = tab === "swaps" || tab === "forker";
 
@@ -192,11 +199,11 @@ export function App() {
   }> = [
     {
       id: "swaps",
-      label: "Swaps",
+      label: "Swap Notes",
       icon: StickyNote,
       badge: dashboard.pending_note_changes > 0 ? dashboard.pending_note_changes : undefined,
     },
-    { id: "forker", label: "Forker", icon: GitFork },
+    { id: "forker", label: "Adapt Routine", icon: Shuffle },
     { id: "settings", label: "Settings", icon: SettingsIcon },
     { id: "privacy", label: "Privacy", icon: ShieldCheck },
   ];
@@ -403,20 +410,33 @@ export function App() {
         <div className="mx-auto flex max-w-[1060px] items-start gap-7 px-4 py-3 sm:px-6 md:py-7">
           <main className="min-w-0 flex-1">
             {/* Desktop Page Heading (Matches Hevy Web "Home") */}
-            <div className="mb-5 hidden items-center justify-between md:flex">
-              <h1 className="text-[22px] font-bold tracking-tight text-[var(--hevy-text)]">
-                {pageTitle}
-              </h1>
+            <div className="mb-5 hidden items-start justify-between gap-4 md:flex">
+              <div>
+                <h1 className="text-[22px] font-bold tracking-tight text-[var(--hevy-text)]">
+                  {pageTitle}
+                </h1>
+                {pageSubtitle && (
+                  <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
+                    {pageSubtitle}
+                  </p>
+                )}
+              </div>
               {tab === "swaps" && searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="text-[12px] font-medium text-[var(--hevy-blue)] hover:underline cursor-pointer"
+                  className="shrink-0 pt-1 text-[12px] font-medium text-[var(--hevy-blue)] hover:underline cursor-pointer"
                 >
                   Clear filter &ldquo;{searchQuery}&rdquo;
                 </button>
               )}
             </div>
+
+            {pageSubtitle && (
+              <p className="mb-3.5 text-[13px] leading-snug text-[var(--hevy-text-secondary)] md:hidden">
+                {pageSubtitle}
+              </p>
+            )}
 
             {/* Active Temporary Swap Restore Banner */}
             {dashboard.active_snapshots.length > 0 && (
@@ -633,7 +653,7 @@ export function App() {
                 </span>
               )}
             </div>
-            <span>Swaps</span>
+            <span>Notes</span>
           </button>
 
           <button
@@ -645,8 +665,8 @@ export function App() {
                 : "text-[var(--hevy-text-secondary)]"
             }`}
           >
-            <GitFork className="h-[19px] w-[19px] stroke-[1.9]" />
-            <span>Forker</span>
+            <Shuffle className="h-[19px] w-[19px] stroke-[1.9]" />
+            <span>Adapt</span>
           </button>
 
           <button
