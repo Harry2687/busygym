@@ -3,6 +3,7 @@ export interface UserProfile {
   username: string;
   profile_pic: string | null;
   weight_unit: "kg" | "lbs";
+  is_pro: boolean;
   auto_sync_webhook: boolean;
   available_equipment: string[];
   max_swaps_per_exercise: number;
@@ -76,10 +77,22 @@ export interface OutagePreset {
   unavailable: string[];
 }
 
+export interface ActiveSnapshot {
+  routine_id: string;
+  original_title: string;
+  applied_title: string;
+  blocked_equipment: string[];
+  auto_restore_on_workout: boolean;
+  created_at: string;
+}
+
 export interface DashboardResponse {
   routines: RoutineSummary[];
   note_diffs: NoteDiff[];
   pending_note_changes: number;
+  active_snapshots: ActiveSnapshot[];
+  routine_limit_reached: boolean;
+  free_routine_limit: number;
   stats: {
     routine_count: number;
     tracked_exercises: number;
@@ -108,6 +121,7 @@ export interface ForkPreviewResponse {
   title: string;
   replaced_count: number;
   total_count: number;
+  has_active_snapshot: boolean;
   items: ForkPreviewItem[];
 }
 
@@ -197,6 +211,31 @@ export const api = {
         body: JSON.stringify(payload),
       },
     ),
+  forkApplyTemp: (payload: {
+    routine_id: string;
+    unavailable_equipment: string[];
+    custom_title?: string;
+    auto_restore_on_workout?: boolean;
+  }) =>
+    apiFetch<{
+      routine_id: string;
+      original_title: string;
+      applied_title: string;
+      replaced_count: number;
+      auto_restore_on_workout: boolean;
+      demo_mode: boolean;
+    }>("/api/fork/apply-temp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  forkRestore: (routine_id: string) =>
+    apiFetch<{ routine_id: string; restored_title: string; demo_mode: boolean }>(
+      "/api/fork/restore",
+      {
+        method: "POST",
+        body: JSON.stringify({ routine_id }),
+      },
+    ),
   updateSettings: (payload: {
     weight_unit?: "kg" | "lbs";
     available_equipment?: string[];
@@ -227,6 +266,9 @@ export function formatSwapWeight(swap: CalibratedSwap): string {
   if (swap.display_weight === null) {
     return swap.confidence_label === "bodyweight" ? "Bodyweight" : "Start light";
   }
-  const suffix = swap.per_hand ? "/ea" : "";
-  return `~${swap.display_weight} ${swap.unit}${suffix}`;
+  if (swap.per_hand) {
+    const each = Number((swap.display_weight / 2).toFixed(1));
+    return `~${swap.display_weight} ${swap.unit} (${each}/ea)`;
+  }
+  return `~${swap.display_weight} ${swap.unit}`;
 }

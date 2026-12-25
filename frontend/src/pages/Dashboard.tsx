@@ -448,7 +448,7 @@ function ExerciseCard({
                       />
                       <span className="text-xs text-zinc-400">
                         {weightUnit}
-                        {swap.per_hand ? "/ea" : ""}
+                        {swap.per_hand ? " total" : ""}
                       </span>
                       <button
                         onClick={() =>

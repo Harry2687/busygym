@@ -4,6 +4,7 @@ import {
   GitFork,
   LogOut,
   RefreshCw,
+  RotateCcw,
   Settings as SettingsIcon,
   StickyNote,
 } from "lucide-react";
@@ -21,6 +22,7 @@ export function App() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [tab, setTab] = useState<Tab>("swaps");
   const [showPublicPrivacy, setShowPublicPrivacy] = useState(false);
@@ -79,6 +81,19 @@ export function App() {
       showToast(err instanceof Error ? err.message : "Sync failed", "error");
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function handleRestoreSnapshot(routineId: string) {
+    setRestoringId(routineId);
+    try {
+      const res = await api.forkRestore(routineId);
+      await loadState();
+      showToast(`Restored "${res.restored_title}"`, "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Restore failed", "error");
+    } finally {
+      setRestoringId(null);
     }
   }
 
@@ -208,6 +223,34 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
+        {dashboard.active_snapshots.length > 0 && (
+          <div className="mb-4 space-y-2">
+            {dashboard.active_snapshots.map((snap) => (
+              <div
+                key={snap.routine_id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#1780EA]/40 bg-[#1780EA]/12 px-4 py-3"
+              >
+                <div className="min-w-0 text-xs">
+                  <div className="font-semibold text-white">
+                    Temporary swap active: {snap.original_title}
+                  </div>
+                  <div className="text-sky-200/80">
+                    Open Hevy to train with backups pre-filled, then tap Restore when done.
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleRestoreSnapshot(snap.routine_id)}
+                  disabled={restoringId === snap.routine_id}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1780EA] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#2B8FF5] cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {restoringId === snap.routine_id ? "Restoring..." : "Restore Original"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {tab === "swaps" && (
           <Dashboard
             data={dashboard}
