@@ -549,7 +549,7 @@ export function RoutineForker({
 
       {/* Mobile Floating Pill CTA */}
       {hasChanges && (
-        <div className="fixed inset-x-0 bottom-[88px] z-30 flex justify-center px-4 md:hidden pointer-events-none">
+        <div className="fixed inset-x-0 bottom-cta-safe z-30 flex justify-center px-4 md:hidden pointer-events-none">
           <button
             type="button"
             onClick={handleApply}

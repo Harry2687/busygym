@@ -101,7 +101,7 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
           </section>
         </div>
 
-        <div className="flex justify-end border-t border-[var(--hevy-divider)] px-5 py-3.5">
+        <div className="flex justify-end border-t border-[var(--hevy-divider)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5">
           <button
             type="button"
             onClick={onClose}

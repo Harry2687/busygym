@@ -188,7 +188,7 @@ export function App() {
   if (!me?.authenticated || !me.user || !dashboard) {
     if (showPublicPrivacy) {
       return (
-        <div className="min-h-screen bg-[var(--hevy-canvas)] px-4 py-8 text-[var(--hevy-text)]">
+        <div className="min-h-screen bg-[var(--hevy-canvas)] px-4 pt-[calc(2rem+env(safe-area-inset-top,0px))] pb-[calc(2rem+env(safe-area-inset-bottom,0px))] text-[var(--hevy-text)]">
           <div className="mx-auto max-w-2xl">
             <Privacy onBack={closePublicPrivacy} />
           </div>
@@ -403,7 +403,7 @@ export function App() {
       {/* Main Content Shell */}
       <div className="min-w-0 flex-1">
         {/* Mobile Hevy iOS Top Header */}
-        <header className="sticky top-0 z-30 bg-[var(--hevy-canvas)]/90 backdrop-blur-xl md:hidden">
+        <header className="sticky top-0 z-30 pt-safe bg-[var(--hevy-canvas)]/90 backdrop-blur-xl md:hidden">
           <div className="flex items-center justify-between px-4 pb-2.5 pt-4">
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate text-[22px] font-bold tracking-tight text-[var(--hevy-text)]">
@@ -673,7 +673,7 @@ export function App() {
       {/* Mobile Floating Glassmorphic Pill Bottom Tab Bar (Hevy iOS App Look) */}
       <nav
         aria-label="Primary navigation"
-        className="fixed bottom-4 left-1/2 z-40 w-[min(320px,calc(100vw-32px))] -translate-x-1/2 md:hidden"
+        className="fixed bottom-nav-safe left-1/2 z-40 w-[min(320px,calc(100vw-32px))] -translate-x-1/2 md:hidden"
       >
         <div className="hevy-glass-nav grid grid-cols-3 rounded-full p-1.5">
           <button
@@ -727,7 +727,7 @@ export function App() {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed left-4 right-4 top-16 z-50 mx-auto max-w-sm rounded-2xl border px-4 py-3 text-center text-[13px] font-medium shadow-xl sm:left-auto sm:right-5 sm:top-auto sm:bottom-5 sm:text-left ${
+          className={`fixed left-4 right-4 top-toast-safe z-50 mx-auto max-w-sm rounded-2xl border px-4 py-3 text-center text-[13px] font-medium shadow-xl sm:left-auto sm:right-5 sm:text-left ${
             toast.tone === "error"
               ? "border-[var(--hevy-danger-border)] bg-[var(--hevy-danger-bg)] text-[var(--hevy-danger-text)]"
               : "border-[var(--hevy-border)] bg-[var(--hevy-surface)] text-[var(--hevy-text)]"

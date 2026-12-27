@@ -25,7 +25,7 @@ export function Landing({
 }: LandingProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--hevy-canvas)] text-[var(--hevy-text)]">
-      <header className="border-b border-[var(--hevy-border)] bg-[var(--hevy-surface)]">
+      <header className="border-b border-[var(--hevy-border)] bg-[var(--hevy-surface)] pt-safe">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <BrandMark className="h-6 w-6 text-[var(--hevy-text)]" />
@@ -248,7 +248,7 @@ export function Landing({
         </section>
       </main>
 
-      <footer className="border-t border-[var(--hevy-border)] px-4 py-5 text-center text-[12px] text-[var(--hevy-text-secondary)]">
+      <footer className="border-t border-[var(--hevy-border)] bg-[var(--hevy-canvas)] px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-center text-[12px] text-[var(--hevy-text-secondary)]">
         BusyGym is an independent companion built with the Hevy API and is not affiliated with Hevy Studios, S.L.
       </footer>
     </div>

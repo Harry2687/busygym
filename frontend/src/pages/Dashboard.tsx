@@ -306,7 +306,7 @@ export function Dashboard({
 
       {/* Mobile Floating Sync CTA (sits cleanly above floating pill nav) */}
       {changedDiffs.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[88px] z-30 flex justify-center px-4 md:hidden pointer-events-none">
+        <div className="fixed inset-x-0 bottom-cta-safe z-30 flex justify-center px-4 md:hidden pointer-events-none">
           <button
             type="button"
             onClick={openSyncModal}
@@ -321,7 +321,7 @@ export function Dashboard({
       {/* Single Exercise Note Preview Sheet */}
       {previewNoteDiff && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs p-0 sm:items-center sm:p-4">
-          <div className="hevy-card w-full max-w-lg rounded-t-3xl p-5 sm:rounded-2xl">
+          <div className="hevy-card w-full max-w-lg rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:rounded-2xl sm:pb-5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="text-[12px] font-semibold text-[var(--hevy-blue)]">
@@ -726,7 +726,7 @@ function SyncDiffModal({
           ))}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--hevy-divider)] px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--hevy-divider)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5">
           <span className="text-[12px] text-[var(--hevy-text-secondary)]">
             {isDemo ? "Demo sandbox" : "Writes directly to Hevy"}
           </span>
