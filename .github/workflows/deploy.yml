@@ -31,7 +31,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
-      - name: Run backend tests and lint
+      - name: Run backend tests, lint, and typecheck
         env:
           DATABASE_URL: sqlite:////tmp/busygym_pytest.db
           DATABASE_URL_UNPOOLED: ""
@@ -39,13 +39,15 @@ jobs:
           uv sync --project backend --frozen
           uv run --directory backend pytest -v
           uv run --directory backend ruff check app tests alembic
+          uv run --directory backend ty check
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Typecheck and build frontend
+      - name: Lint, typecheck, and build frontend
         run: |
           bun install --cwd frontend --frozen-lockfile
+          bun run --cwd frontend check
           bun run --cwd frontend build
 
   deploy:

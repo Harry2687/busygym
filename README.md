@@ -52,16 +52,18 @@ An independent companion app for Hevy that keeps your training moving when the g
 # Backend tests (use a temp DB path to avoid modifying local busygym.db)
 DATABASE_URL=sqlite:////tmp/busygym_pytest.db uv run --directory backend pytest -v
 
-# Backend lint
+# Backend lint & typecheck
 uv run --directory backend ruff check app tests alembic
+uv run --directory backend ty check
 
-# Frontend typecheck & production build
+# Frontend lint, format check, typecheck & production build
+bun run --cwd frontend check
 bun run --cwd frontend build
 ```
 
 ## Database Migrations & Deployment
 
-- Pushes and PRs to `main` run backend tests, `ruff`, and the frontend build via `.github/workflows/deploy.yml`.
+- Pushes and PRs to `main` run backend tests, `ruff`, `ty`, and frontend Biome + TypeScript build checks via `.github/workflows/deploy.yml`.
 - Production deploys to Cloud Run trigger explicitly on semver tags (`git tag -a v0.2.4 -m "Release v0.2.4" && git push origin main v0.2.4`) or manual **Run workflow** (`workflow_dispatch`) in GitHub Actions, building the image on GitHub Actions and pushing to GCP Artifact Registry.
 - When changing SQLModel tables in `backend/app/db/models.py`, generate and apply an Alembic migration against Neon's unpooled connection before deploying:
   ```bash
