@@ -15,3 +15,5 @@ frontend/dist
 frontend/.vite
 .DS_Store
 .neon
+docs
+scripts
