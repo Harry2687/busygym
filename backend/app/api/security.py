@@ -1,3 +1,4 @@
+import secrets
 import time
 from collections import defaultdict, deque
 from urllib.parse import urlparse
@@ -22,6 +23,9 @@ RATE_LIMIT_RULES: list[tuple[str, int, int]] = [
 
 
 def _client_ip(request: Request) -> str:
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        return cf_ip.strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -36,7 +40,7 @@ def _origin_host(url: str) -> str:
 
 
 class SecurityMiddleware(BaseHTTPMiddleware):
-    """Enforces per-IP sliding-window rate limits, same-origin CSRF checks, and security headers."""
+    """Enforces Cloudflare origin checks, per-IP rate limits, CSRF checks, and security headers."""
 
     def __init__(self, app):
         super().__init__(app)
@@ -44,6 +48,15 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
     def reset_rate_limits(self) -> None:
         self._buckets.clear()
+
+    def _check_origin_verify(self, request: Request) -> bool:
+        if request.url.path == "/api/health":
+            return True
+        expected = get_settings().origin_verify_secret.strip()
+        if not expected:
+            return True
+        provided = request.headers.get("x-origin-verify", "").strip()
+        return bool(provided) and secrets.compare_digest(provided, expected)
 
     def _check_rate_limit(self, ip: str, path: str) -> bool:
         if path == "/api/health" or path.startswith("/api/webhooks/"):
@@ -86,6 +99,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
+        if not self._check_origin_verify(request):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+
         if not self._check_origin(request):
             return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
 

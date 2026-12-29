@@ -1,9 +1,55 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+from app.api.security import _client_ip
+from app.config import Settings, get_settings
 from app.hevy.crypto import ENC_PREFIX, decrypt_token, encrypt_token
 from app.main import create_app
+
+
+def test_database_url_normalization():
+    pg = Settings(database_url="postgresql://user:pass@ep-cool.us-west-2.aws.neon.tech/neondb")
+    assert pg.resolved_database_url.startswith("postgresql+psycopg://")
+
+    pg_short = Settings(database_url="postgres://user:pass@host/db")
+    assert pg_short.resolved_database_url == "postgresql+psycopg://user:pass@host/db"
+
+    unpooled = Settings(
+        database_url="postgresql://pooled/db",
+        database_url_unpooled="postgresql://direct/db",
+    )
+    assert unpooled.resolved_migration_database_url == "postgresql+psycopg://direct/db"
+
+
+def test_cf_connecting_ip_takes_precedence():
+    class _Req:
+        headers = {
+            "cf-connecting-ip": "198.51.100.42",
+            "x-forwarded-for": "10.0.0.1, 172.16.0.1",
+        }
+        client = None
+
+    assert _client_ip(_Req()) == "198.51.100.42"
+
+
+def test_origin_verify_header_enforced_when_configured(monkeypatch):
+    monkeypatch.setenv("ORIGIN_VERIFY_SECRET", "cf-secret-token")
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        with TestClient(app) as client:
+            # Health check stays open for Cloud Run probes.
+            assert client.get("/api/health").status_code == 200
+            # Missing or wrong header is blocked.
+            assert client.get("/api/me").status_code == 403
+            assert client.get("/api/me", headers={"X-Origin-Verify": "wrong"}).status_code == 403
+            # Matching header succeeds.
+            assert (
+                client.get("/api/me", headers={"X-Origin-Verify": "cf-secret-token"}).status_code
+                == 200
+            )
+    finally:
+        get_settings.cache_clear()
 
 
 def test_token_encryption_roundtrip_and_plaintext_fallback():
