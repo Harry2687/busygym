@@ -205,6 +205,83 @@ def test_non_destructive_pinned_notes_merge_and_strip():
     assert strip_busygym_block(block) == ""
 
 
+def test_pinned_note_block_is_time_invariant_across_days():
+    catalog = _sample_catalog()
+    by_id = {c.template_id: c for c in catalog}
+    workouts = [
+        {
+            "workout_id": "w1",
+            "start_time": datetime(2026, 12, 20, 8, 0, tzinfo=UTC),
+            "exercises": [
+                {
+                    "exercise_template_id": "db_bench",
+                    "sets": [{"type": "normal", "weight_kg": 60, "reps": 10}],
+                }
+            ],
+        },
+        {
+            "workout_id": "w2",
+            "start_time": datetime(2026, 12, 24, 20, 0, tzinfo=UTC),
+            "exercises": [
+                {
+                    "exercise_template_id": "db_bench",
+                    "sets": [{"type": "normal", "weight_kg": 64, "reps": 10}],
+                }
+            ],
+        },
+    ]
+
+    day1 = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
+    day4 = datetime(2026, 12, 28, 16, 0, tzinfo=UTC)
+    perf1 = build_performance_map(workouts, now=day1)
+    perf4 = build_performance_map(workouts, now=day4)
+
+    assert perf1["db_bench"].weighted_e1rm_kg == perf4["db_bench"].weighted_e1rm_kg
+
+    swap1 = calibrate_swap(
+        by_id["bb_bench"],
+        by_id["db_bench"],
+        perf_map=perf1,
+        catalog_by_id=by_id,
+        target_reps_lo=8,
+        target_reps_hi=10,
+        rep_range_label="8-10",
+        unit="kg",
+        score=90.0,
+        reasons=["Same pattern"],
+    )
+    swap4 = calibrate_swap(
+        by_id["bb_bench"],
+        by_id["db_bench"],
+        perf_map=perf4,
+        catalog_by_id=by_id,
+        target_reps_lo=8,
+        target_reps_hi=10,
+        rep_range_label="8-10",
+        unit="kg",
+        score=90.0,
+        reasons=["Same pattern"],
+    )
+
+    # UI still shows relative recency, while synced pinned note stays time-invariant.
+    assert swap1.confidence_label == "logged today"
+    assert swap4.confidence_label == "logged 3d ago"
+
+    block1 = format_swap_block([swap1])
+    block4 = format_swap_block([swap4])
+    assert "(logged)" in block1
+    assert block1 == block4
+
+    diff = build_note_diff(
+        exercise_template_id="bb_bench",
+        exercise_title="Bench Press (Barbell)",
+        existing_note_id="n1",
+        existing_content=block1,
+        proposed_content=block4,
+    )
+    assert diff.action == "unchanged"
+
+
 def test_equipment_outage_routine_forker():
     catalog = _sample_catalog()
     perf = build_performance_map(

@@ -221,7 +221,8 @@ def build_performance_map(
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
 
-        days_ago = max(0, int((ref_now - dt).total_seconds() // 86400))
+        age_days = max(0.0, (ref_now - dt).total_seconds() / 86400.0)
+        days_ago = int(age_days)
         exercises = w.get("exercises")
         if isinstance(exercises, str):
             exercises = json.loads(exercises)
@@ -251,6 +252,7 @@ def build_performance_map(
                     {
                         "workout_id": str(w.get("workout_id") or w.get("id") or ""),
                         "template_id": tid,
+                        "age_days": age_days,
                         "days_ago": days_ago,
                         "weight_kg": w_val,
                         "reps": r_val,
@@ -264,20 +266,18 @@ def build_performance_map(
     df = pl.DataFrame(rows)
 
     per_session = (
-        df.sort(["template_id", "days_ago", "e1rm_kg"], descending=[False, False, True])
-        .group_by(["template_id", "workout_id", "days_ago"])
+        df.sort(["template_id", "age_days", "e1rm_kg"], descending=[False, False, True])
+        .group_by(["template_id", "workout_id", "age_days", "days_ago"])
         .agg(
             pl.col("e1rm_kg").max().alias("session_e1rm_kg"),
             pl.col("weight_kg").first().alias("top_weight_kg"),
             pl.col("reps").first().alias("top_reps"),
         )
-        .with_columns(
-            (0.5 ** (pl.col("days_ago").cast(pl.Float64) / DECAY_HALF_LIFE_DAYS)).alias("decay_w")
-        )
+        .with_columns((0.5 ** (pl.col("age_days") / DECAY_HALF_LIFE_DAYS)).alias("decay_w"))
     )
 
     summary = (
-        per_session.sort(["template_id", "days_ago"])
+        per_session.sort(["template_id", "age_days"])
         .group_by("template_id")
         .agg(
             ((pl.col("session_e1rm_kg") * pl.col("decay_w")).sum() / pl.col("decay_w").sum()).alias(

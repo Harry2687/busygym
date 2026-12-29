@@ -202,7 +202,7 @@ export function Landing({
                   <div className="mb-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--hevy-blue)]">
                     BusyGym Swaps
                   </div>
-                  <p>- Bench Press (DB): ~64 kg (32/ea) × 8 (logged 11d ago)</p>
+                  <p>- Bench Press (DB): ~64 kg (32/ea) × 8 (logged)</p>
                   <p>- Chest Press (Mach): ~67.5 kg × 8 (est.)</p>
                 </div>
               </div>

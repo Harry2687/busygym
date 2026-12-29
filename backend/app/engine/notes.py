@@ -33,6 +33,13 @@ def format_weight_token(swap: CalibratedSwap) -> str:
     return f"~{val} {swap.unit}"
 
 
+def _note_confidence_tag(swap: CalibratedSwap) -> str:
+    """Return a time-invariant confidence tag for Hevy pinned notes."""
+    if swap.tier == "direct" and swap.display_weight is not None:
+        return "logged"
+    return swap.confidence_label
+
+
 def format_swap_block(swaps: list[CalibratedSwap]) -> str:
     """Format compact, phone-scannable swap lines inside BusyGym delimiters."""
     if not swaps:
@@ -40,12 +47,11 @@ def format_swap_block(swaps: list[CalibratedSwap]) -> str:
     lines = [BLOCK_START]
     for swap in swaps:
         weight_str = format_weight_token(swap)
-        if swap.display_weight is None and swap.confidence_label == "start light":
+        tag = _note_confidence_tag(swap)
+        if swap.display_weight is None and tag == "start light":
             lines.append(f"- {swap.backup.title}: {swap.rep_range_label} reps (start light)")
         else:
-            lines.append(
-                f"- {swap.backup.title}: {weight_str} x {swap.rep_range_label} ({swap.confidence_label})"
-            )
+            lines.append(f"- {swap.backup.title}: {weight_str} x {swap.rep_range_label} ({tag})")
     lines.append(BLOCK_END)
     return "\n".join(lines)
 

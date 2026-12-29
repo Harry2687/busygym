@@ -653,6 +653,50 @@ function ExerciseCard({
   );
 }
 
+interface DiffLine {
+  kind: "same" | "removed" | "added";
+  text: string;
+}
+
+function computeLineDiff(before: string, after: string): DiffLine[] {
+  const a = before ? before.split("\n") : [];
+  const b = after ? after.split("\n") : [];
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () =>
+    Array<number>(b.length + 1).fill(0),
+  );
+
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      dp[i][j] =
+        a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const lines: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      lines.push({ kind: "same", text: a[i] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      lines.push({ kind: "removed", text: a[i] });
+      i++;
+    } else {
+      lines.push({ kind: "added", text: b[j] });
+      j++;
+    }
+  }
+  while (i < a.length) {
+    lines.push({ kind: "removed", text: a[i++] });
+  }
+  while (j < b.length) {
+    lines.push({ kind: "added", text: b[j++] });
+  }
+  return lines;
+}
+
 interface SyncDiffModalProps {
   diffs: NoteDiff[];
   selected: Record<string, boolean>;
@@ -697,33 +741,59 @@ function SyncDiffModal({
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-          {diffs.map((d) => (
-            <label
-              key={d.exercise_template_id}
-              className="block rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-3.5 cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={!!selected[d.exercise_template_id]}
-                    onChange={() => onToggle(d.exercise_template_id)}
-                    className="h-4 w-4 accent-[var(--hevy-blue)]"
-                  />
-                  <span className="truncate text-[14px] font-semibold text-[var(--hevy-text)]">
-                    {d.exercise_title}
+          {diffs.map((d) => {
+            const diffLines = d.before ? computeLineDiff(d.before, d.after) : null;
+
+            return (
+              <label
+                key={d.exercise_template_id}
+                className="block rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-3.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={!!selected[d.exercise_template_id]}
+                      onChange={() => onToggle(d.exercise_template_id)}
+                      className="h-4 w-4 accent-[var(--hevy-blue)]"
+                    />
+                    <span className="truncate text-[14px] font-semibold text-[var(--hevy-text)]">
+                      {d.exercise_title}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-md bg-[var(--hevy-blue-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--hevy-blue)]">
+                    {d.action}
                   </span>
                 </div>
-                <span className="shrink-0 rounded-md bg-[var(--hevy-blue-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--hevy-blue)]">
-                  {d.action}
-                </span>
-              </div>
 
-              <pre className="mt-2.5 whitespace-pre-wrap break-words rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] p-3 font-mono text-[11px] leading-relaxed text-[var(--hevy-text)]">
-                {d.after}
-              </pre>
-            </label>
-          ))}
+                {diffLines ? (
+                  <div className="mt-2.5 overflow-hidden rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] py-1.5 font-mono text-[11px] leading-relaxed">
+                    {diffLines.map((line, idx) => (
+                      <div
+                        key={idx}
+                        className={`whitespace-pre-wrap break-words px-3 py-0.5 ${
+                          line.kind === "removed"
+                            ? "bg-[var(--hevy-danger-bg)] text-[var(--hevy-danger-text)]"
+                            : line.kind === "added"
+                              ? "bg-[var(--hevy-success-bg)] text-[var(--hevy-success-text)]"
+                              : "text-[var(--hevy-text-secondary)]"
+                        }`}
+                      >
+                        <span className="select-none opacity-75">
+                          {line.kind === "removed" ? "- " : line.kind === "added" ? "+ " : "  "}
+                        </span>
+                        {line.text || "\u00A0"}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <pre className="mt-2.5 whitespace-pre-wrap break-words rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] p-3 font-mono text-[11px] leading-relaxed text-[var(--hevy-text)]">
+                    {d.after}
+                  </pre>
+                )}
+              </label>
+            );
+          })}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[var(--hevy-divider)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5">
