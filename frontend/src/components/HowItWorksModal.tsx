@@ -1,18 +1,32 @@
 import { BookOpen, Calculator, Dumbbell, ShieldCheck, Sliders, X } from "lucide-react";
+import { useEffect } from "react";
 
 interface HowItWorksModalProps {
   onClose: () => void;
 }
 
 export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs p-0 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <button
+        type="button"
+        aria-label="Close modal"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default bg-black/60 backdrop-blur-xs"
+      />
       <div
-        className="hevy-card flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="how-it-works-title"
+        className="hevy-card relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--hevy-divider)] px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -20,7 +34,7 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
               <BookOpen className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-[16px] font-bold text-[var(--hevy-text)]">
+              <h2 id="how-it-works-title" className="text-[16px] font-bold text-[var(--hevy-text)]">
                 How BusyGym Calibrates Swaps
               </h2>
               <p className="text-[12px] text-[var(--hevy-text-secondary)]">

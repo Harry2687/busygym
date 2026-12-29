@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  CalibratedSwap,
-  CatalogExercise,
-  SwapLookupResponse,
   api,
+  type CalibratedSwap,
+  type CatalogExercise,
   formatEquipment,
   formatSwapWeight,
+  type SwapLookupResponse,
 } from "../api/client";
 import { EquipmentAvatar } from "./HevyUI";
 

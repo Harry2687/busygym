@@ -2,29 +2,29 @@
 
 :root {
   color-scheme: light;
-  --hevy-canvas: #F7F8FA;
-  --hevy-surface: #FFFFFF;
-  --hevy-surface-raised: #FFFFFF;
-  --hevy-subtle: #F1F2F5;
-  --hevy-hover: #E7E9EE;
-  --hevy-inset: #F6F7F9;
-  --hevy-border: #E8EAEE;
-  --hevy-divider: #F0F1F4;
+  --hevy-canvas: #f7f8fa;
+  --hevy-surface: #ffffff;
+  --hevy-surface-raised: #ffffff;
+  --hevy-subtle: #f1f2f5;
+  --hevy-hover: #e7e9ee;
+  --hevy-inset: #f6f7f9;
+  --hevy-border: #e8eaee;
+  --hevy-divider: #f0f1f4;
   --hevy-text: #141517;
-  --hevy-text-secondary: #6E7480;
-  --hevy-text-muted: #989EA8;
-  --hevy-blue: #1D82F5;
-  --hevy-blue-hover: #1473E0;
-  --hevy-blue-soft: #EEF6FF;
-  --hevy-blue-soft-border: #CFE5FF;
-  --hevy-success-bg: #ECFDF3;
+  --hevy-text-secondary: #6e7480;
+  --hevy-text-muted: #989ea8;
+  --hevy-blue: #1d82f5;
+  --hevy-blue-hover: #1473e0;
+  --hevy-blue-soft: #eef6ff;
+  --hevy-blue-soft-border: #cfe5ff;
+  --hevy-success-bg: #ecfdf3;
   --hevy-success-text: #067647;
-  --hevy-danger-bg: #FEF2F2;
-  --hevy-danger-border: #FECACA;
-  --hevy-danger-text: #DC2626;
-  --hevy-warn-bg: #FFFBEB;
-  --hevy-warn-border: #FDE68A;
-  --hevy-warn-text: #B45309;
+  --hevy-danger-bg: #fef2f2;
+  --hevy-danger-border: #fecaca;
+  --hevy-danger-text: #dc2626;
+  --hevy-warn-bg: #fffbeb;
+  --hevy-warn-border: #fde68a;
+  --hevy-warn-text: #b45309;
   --hevy-glass-bg: rgba(255, 255, 255, 0.88);
   --hevy-glass-border: rgba(20, 21, 23, 0.08);
   --hevy-glass-active: rgba(29, 130, 245, 0.1);
@@ -35,28 +35,28 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --hevy-canvas: #000000;
-  --hevy-surface: #1C1C1E;
+  --hevy-surface: #1c1c1e;
   --hevy-surface-raised: #242426;
-  --hevy-subtle: #2C2C2E;
+  --hevy-subtle: #2c2c2e;
   --hevy-hover: #363639;
   --hevy-inset: #121214;
-  --hevy-border: #2C2C2E;
+  --hevy-border: #2c2c2e;
   --hevy-divider: #262629;
-  --hevy-text: #FFFFFF;
-  --hevy-text-secondary: #8E8E93;
+  --hevy-text: #ffffff;
+  --hevy-text-secondary: #8e8e93;
   --hevy-text-muted: #636366;
-  --hevy-blue: #0A84FF;
-  --hevy-blue-hover: #2B95FF;
+  --hevy-blue: #0a84ff;
+  --hevy-blue-hover: #2b95ff;
   --hevy-blue-soft: rgba(10, 132, 255, 0.16);
   --hevy-blue-soft-border: rgba(10, 132, 255, 0.34);
   --hevy-success-bg: rgba(48, 209, 88, 0.15);
-  --hevy-success-text: #32D74B;
+  --hevy-success-text: #32d74b;
   --hevy-danger-bg: rgba(255, 69, 58, 0.15);
   --hevy-danger-border: rgba(255, 69, 58, 0.35);
-  --hevy-danger-text: #FF6961;
+  --hevy-danger-text: #ff6961;
   --hevy-warn-bg: rgba(255, 214, 10, 0.13);
   --hevy-warn-border: rgba(255, 214, 10, 0.3);
-  --hevy-warn-text: #FFD60A;
+  --hevy-warn-text: #ffd60a;
   --hevy-glass-bg: rgba(28, 28, 30, 0.84);
   --hevy-glass-border: rgba(255, 255, 255, 0.12);
   --hevy-glass-active: rgba(255, 255, 255, 0.1);
@@ -69,7 +69,8 @@
   body {
     background-color: var(--hevy-canvas);
     color: var(--hevy-text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 

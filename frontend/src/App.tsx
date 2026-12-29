@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
 import {
   ClipboardList,
   Dumbbell,
@@ -12,12 +11,9 @@ import {
   StickyNote,
   X,
 } from "lucide-react";
-import { DashboardResponse, MeResponse, api } from "./api/client";
-import {
-  BrandMark,
-  ThemeToggleButton,
-  UserAvatar,
-} from "./components/HevyUI";
+import { useCallback, useEffect, useState } from "react";
+import { api, type DashboardResponse, type MeResponse } from "./api/client";
+import { BrandMark, ThemeToggleButton, UserAvatar } from "./components/HevyUI";
 import { HowItWorksModal } from "./components/HowItWorksModal";
 import { Dashboard } from "./pages/Dashboard";
 import { Landing } from "./pages/Landing";
@@ -45,8 +41,12 @@ function formatRelativeSync(iso: string | null): string {
 }
 
 export function App() {
-  const { preference: themePreference, resolved: resolvedTheme, setPreference: setThemePreference, toggleTheme } =
-    useTheme();
+  const {
+    preference: themePreference,
+    resolved: resolvedTheme,
+    setPreference: setThemePreference,
+    toggleTheme,
+  } = useTheme();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -426,7 +426,9 @@ export function App() {
                 aria-label="Sync from Hevy"
                 className="inline-flex items-center justify-center rounded-full p-2 text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`h-[17px] w-[17px] ${syncing ? "animate-spin text-[var(--hevy-blue)]" : ""}`} />
+                <RefreshCw
+                  className={`h-[17px] w-[17px] ${syncing ? "animate-spin text-[var(--hevy-blue)]" : ""}`}
+                />
               </button>
               <ThemeToggleButton
                 resolved={resolvedTheme}
@@ -491,7 +493,8 @@ export function App() {
                         Temporary swap active: {snap.original_title}
                       </div>
                       <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
-                        Train in Hevy with calibrated backups pre-filled, then restore when finished.
+                        Train in Hevy with calibrated backups pre-filled, then restore when
+                        finished.
                       </div>
                     </div>
                     <button
@@ -597,7 +600,9 @@ export function App() {
                 </button>
 
                 <div className="mt-5 border-t border-[var(--hevy-divider)] pt-4">
-                  <div className="text-[14px] font-bold text-[var(--hevy-text)]">Latest Activity</div>
+                  <div className="text-[14px] font-bold text-[var(--hevy-text)]">
+                    Latest Activity
+                  </div>
                   <div className="mt-2 text-[13px] font-medium text-[var(--hevy-text)]">
                     {dashboard.pending_note_changes > 0
                       ? `${dashboard.pending_note_changes} note update${dashboard.pending_note_changes === 1 ? "" : "s"} ready`

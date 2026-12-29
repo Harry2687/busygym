@@ -29,7 +29,8 @@ export function Privacy({ onBack }: PrivacyProps) {
         </div>
 
         <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)] sm:text-[14px]">
-          BusyGym is an independent companion built with the official Hevy API. It is not affiliated with, sponsored by, or endorsed by Hevy Studios, S.L.
+          BusyGym is an independent companion built with the official Hevy API. It is not affiliated
+          with, sponsored by, or endorsed by Hevy Studios, S.L.
         </p>
 
         <section className="space-y-2 border-t border-[var(--hevy-divider)] pt-4">
@@ -45,13 +46,15 @@ export function Privacy({ onBack }: PrivacyProps) {
               <strong className="font-semibold text-[var(--hevy-text)]">
                 Routines (modify-routine):
               </strong>{" "}
-              Read to list your exercises, and written only when you apply or save a backup in Adapt Routine.
+              Read to list your exercises, and written only when you apply or save a backup in Adapt
+              Routine.
             </li>
             <li>
               <strong className="font-semibold text-[var(--hevy-text)]">
                 Exercises &amp; Pinned Notes (modify-exercise):
               </strong>{" "}
-              Used to read templates and manage clearly bounded BusyGym swap blocks without modifying your personal notes.
+              Used to read templates and manage clearly bounded BusyGym swap blocks without
+              modifying your personal notes.
             </li>
             <li>
               <strong className="font-semibold text-[var(--hevy-text)]">
@@ -67,7 +70,8 @@ export function Privacy({ onBack }: PrivacyProps) {
             2. Isolation &amp; No AI Training
           </h2>
           <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-            All data stays isolated to your account. BusyGym never pools or aggregates data across users and never uses Hevy data to train AI models.
+            All data stays isolated to your account. BusyGym never pools or aggregates data across
+            users and never uses Hevy data to train AI models.
           </p>
         </section>
 
@@ -76,7 +80,8 @@ export function Privacy({ onBack }: PrivacyProps) {
             3. Instant Cleanup &amp; Deletion
           </h2>
           <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-            You can remove BusyGym blocks from Hevy pinned notes and permanently wipe all stored tokens and cached data anytime from Settings.
+            You can remove BusyGym blocks from Hevy pinned notes and permanently wipe all stored
+            tokens and cached data anytime from Settings.
           </p>
         </section>
       </div>

@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ShieldCheck, Shuffle, StickyNote } from "lucide-react";
 import { BrandMark, EquipmentAvatar, ThemeToggleButton } from "../components/HevyUI";
-import { ResolvedTheme } from "../theme";
+import type { ResolvedTheme } from "../theme";
 
 interface LandingProps {
   oauthConfigured: boolean;
@@ -59,7 +59,8 @@ export function Landing({
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
         {errorMsg && (
           <div className="mb-6 rounded-2xl border border-[var(--hevy-danger-border)] bg-[var(--hevy-danger-bg)] px-4 py-3 text-[13px] text-[var(--hevy-danger-text)]">
-            Sign-in failed (<span className="font-mono">{errorMsg}</span>). Double-check your OAuth redirect URI and credentials.
+            Sign-in failed (<span className="font-mono">{errorMsg}</span>). Double-check your OAuth
+            redirect URI and credentials.
           </div>
         )}
 
@@ -72,8 +73,10 @@ export function Landing({
               Never lose a set to a crowded gym.
             </h1>
             <p className="mt-4 text-[15px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              BusyGym calculates backup exercises and working weights from your Hevy history, then writes them straight into your native{" "}
-              <strong className="font-semibold text-[var(--hevy-text)]">Pinned Notes</strong>—ready the moment a rack or cable is taken.
+              BusyGym calculates backup exercises and working weights from your Hevy history, then
+              writes them straight into your native{" "}
+              <strong className="font-semibold text-[var(--hevy-text)]">Pinned Notes</strong>—ready
+              the moment a rack or cable is taken.
             </p>
 
             <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
@@ -216,40 +219,38 @@ export function Landing({
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]">
               <StickyNote className="h-5 w-5 stroke-[1.9]" />
             </div>
-            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">
-              Swap Notes
-            </h2>
+            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Swap Notes</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Auto-synced into your Hevy Pinned Notes for unexpected mid-workout bottlenecks, keeping your own cues intact.
+              Auto-synced into your Hevy Pinned Notes for unexpected mid-workout bottlenecks,
+              keeping your own cues intact.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]">
               <Shuffle className="h-5 w-5 stroke-[1.9]" />
             </div>
-            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">
-              Adapt Routine
-            </h2>
+            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Adapt Routine</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Racks full or hotel gym? Rework a routine before you start in-place or as a copy, with 1-tap restore.
+              Racks full or hotel gym? Rework a routine before you start in-place or as a copy, with
+              1-tap restore.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]">
               <ShieldCheck className="h-5 w-5 stroke-[1.9]" />
             </div>
-            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">
-              Your Data Only
-            </h2>
+            <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Your Data Only</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Calibrated strictly from your own Hevy history. Zero cross-user pooling or AI training.
+              Calibrated strictly from your own Hevy history. Zero cross-user pooling or AI
+              training.
             </p>
           </div>
         </section>
       </main>
 
       <footer className="border-t border-[var(--hevy-border)] bg-[var(--hevy-canvas)] px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-center text-[12px] text-[var(--hevy-text-secondary)]">
-        BusyGym is an independent companion built with the Hevy API and is not affiliated with Hevy Studios, S.L.
+        BusyGym is an independent companion built with the Hevy API and is not affiliated with Hevy
+        Studios, S.L.
       </footer>
     </div>
   );

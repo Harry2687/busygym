@@ -38,19 +38,19 @@
     <meta name="twitter:image" content="https://busygym.harrys-lab.com/og-card.png" />
 
     <script>
-      (function () {
+      (() => {
         try {
-          var stored = localStorage.getItem("busygym-theme") || "system";
-          var isDark =
+          const stored = localStorage.getItem("busygym-theme") || "system";
+          const isDark =
             stored === "dark" ||
             (stored === "system" &&
               window.matchMedia &&
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.dataset.theme = isDark ? "dark" : "light";
           if (isDark) document.documentElement.classList.add("dark");
-          var meta = document.querySelector('meta[name="theme-color"]');
+          const meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", isDark ? "#000000" : "#F7F8FA");
-        } catch (e) {}
+        } catch {}
       })();
     </script>
   </head>

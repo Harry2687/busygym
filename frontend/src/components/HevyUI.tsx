@@ -1,23 +1,9 @@
-import {
-  Activity,
-  Cable,
-  Cog,
-  Dumbbell,
-  Layers,
-  Moon,
-  Sun,
-  User,
-} from "lucide-react";
-import { ResolvedTheme } from "../theme";
+import { Activity, Cable, Cog, Dumbbell, Layers, Moon, Sun, User } from "lucide-react";
+import type { ResolvedTheme } from "../theme";
 
 export function BrandMark({ className = "h-6 w-6" }: { className?: string }) {
   return (
-    <svg
-      viewBox="52 52 408 408"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
+    <svg viewBox="52 52 408 408" fill="none" className={className} aria-hidden="true">
       <path
         d="M80 184H95C97.2 184 99 185.8 99 188V324C99 326.2 97.2 328 95 328H80C71.2 328 64 320.8 64 312V200C64 191.2 71.2 184 80 184Z"
         fill="currentColor"
@@ -50,19 +36,16 @@ export function UserAvatar({
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass =
-    size === "lg"
-      ? "h-14 w-14 text-base"
-      : size === "sm"
-        ? "h-8 w-8 text-xs"
-        : "h-10 w-10 text-sm";
+    size === "lg" ? "h-14 w-14 text-base" : size === "sm" ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm";
 
-  const initials = username
-    .replace(/[^a-zA-Z0-9]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("") || "U";
+  const initials =
+    username
+      .replace(/[^a-zA-Z0-9]/g, " ")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "U";
 
   if (profilePic) {
     return (

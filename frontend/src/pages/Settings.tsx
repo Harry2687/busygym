@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   BookOpen,
   ChevronRight,
@@ -11,9 +10,10 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { UserProfile, WebhookLogItem, api, formatEquipment } from "../api/client";
+import { useEffect, useState } from "react";
+import { api, formatEquipment, type UserProfile, type WebhookLogItem } from "../api/client";
 import { HevyToggle } from "../components/HevyUI";
-import { ThemePreference } from "../theme";
+import type { ThemePreference } from "../theme";
 
 interface SettingsProps {
   user: UserProfile;
@@ -95,7 +95,10 @@ export function Settings({
     try {
       const res = await api.cleanNotes();
       await onRefresh();
-      onToast(`Cleaned ${res.updated + res.deleted} pinned note(s); personal text kept.`, "success");
+      onToast(
+        `Cleaned ${res.updated + res.deleted} pinned note(s); personal text kept.`,
+        "success",
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Clean failed", "error");
     } finally {
@@ -170,10 +173,10 @@ export function Settings({
       {/* Preferences Card */}
       <div className="hevy-card rounded-2xl p-5 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-[13px] font-semibold text-[var(--hevy-text)]">
+          <fieldset>
+            <legend className="block text-[13px] font-semibold text-[var(--hevy-text)]">
               Weight Units
-            </label>
+            </legend>
             <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--hevy-subtle)] p-1">
               {(["kg", "lbs"] as const).map((u) => (
                 <button
@@ -190,12 +193,12 @@ export function Settings({
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
-          <div>
-            <label className="block text-[13px] font-semibold text-[var(--hevy-text)]">
+          <fieldset>
+            <legend className="block text-[13px] font-semibold text-[var(--hevy-text)]">
               Backups per Note
-            </label>
+            </legend>
             <div className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--hevy-subtle)] p-1">
               {[1, 2, 3].map((n) => (
                 <button
@@ -212,13 +215,13 @@ export function Settings({
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
         </div>
 
-        <div>
-          <label className="block text-[13px] font-semibold text-[var(--hevy-text)]">
+        <fieldset>
+          <legend className="block text-[13px] font-semibold text-[var(--hevy-text)]">
             My Gym Equipment
-          </label>
+          </legend>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {allEquipment.map((eq) => {
               const enabled = equipment.includes(eq);
@@ -238,7 +241,7 @@ export function Settings({
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         <div className="flex items-center justify-between gap-4 rounded-xl bg-[var(--hevy-inset)] p-4">
           <div>
@@ -353,7 +356,8 @@ export function Settings({
           ) : (
             <div className="space-y-3">
               <p className="text-[13px] text-[var(--hevy-danger-text)]">
-                Strips BusyGym blocks from Hevy notes and permanently deletes all tokens and cached history.
+                Strips BusyGym blocks from Hevy notes and permanently deletes all tokens and cached
+                history.
               </p>
               <div className="flex items-center gap-2">
                 <button

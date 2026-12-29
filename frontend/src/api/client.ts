@@ -194,11 +194,7 @@ export const api = {
     ),
   getDashboard: () => apiFetch<DashboardResponse>("/api/dashboard"),
   getSwapCatalog: () => apiFetch<{ items: CatalogExercise[] }>("/api/swaps/catalog"),
-  lookupSwaps: (params: {
-    template_id: string;
-    reps: number;
-    exclude_equipment?: string[];
-  }) => {
+  lookupSwaps: (params: { template_id: string; reps: number; exclude_equipment?: string[] }) => {
     const qs = new URLSearchParams({
       template_id: params.template_id,
       reps: String(params.reps),
@@ -220,18 +216,21 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   syncNotes: (template_ids?: string[]) =>
-    apiFetch<{ created: number; updated: number; deleted: number; errors: Array<{ exercise_title: string; error: string }> }>(
-      "/api/notes/sync",
-      {
-        method: "POST",
-        body: JSON.stringify({ template_ids: template_ids ?? null }),
-      },
-    ),
+    apiFetch<{
+      created: number;
+      updated: number;
+      deleted: number;
+      errors: Array<{ exercise_title: string; error: string }>;
+    }>("/api/notes/sync", {
+      method: "POST",
+      body: JSON.stringify({ template_ids: template_ids ?? null }),
+    }),
   cleanNotes: () =>
-    apiFetch<{ updated: number; deleted: number; errors: Array<{ note_id: string; error: string }> }>(
-      "/api/notes/clean",
-      { method: "POST" },
-    ),
+    apiFetch<{
+      updated: number;
+      deleted: number;
+      errors: Array<{ note_id: string; error: string }>;
+    }>("/api/notes/clean", { method: "POST" }),
   forkPreview: (payload: {
     routine_id: string;
     unavailable_equipment: string[];

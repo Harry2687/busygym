@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -9,11 +8,12 @@ import {
   UploadCloud,
   Zap,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
-  DashboardResponse,
-  ForkPreviewItem,
-  ForkPreviewResponse,
   api,
+  type DashboardResponse,
+  type ForkPreviewItem,
+  type ForkPreviewResponse,
   formatEquipment,
   formatSwapWeight,
 } from "../api/client";
@@ -63,12 +63,15 @@ export function RoutineForker({
     }
   }, [data.routine_limit_reached, mode]);
 
-  useEffect(() => {
+  const [prevRoutineId, setPrevRoutineId] = useState(routineId);
+
+  if (prevRoutineId !== routineId) {
+    setPrevRoutineId(routineId);
     setSwappedIds([]);
     setKeptIds([]);
     setBackupSelections({});
     setLastResult(null);
-  }, [routineId]);
+  }
 
   useEffect(() => {
     if (!routineId) {
@@ -211,16 +214,15 @@ export function RoutineForker({
   }
 
   const hasChanges = !!preview && preview.replaced_count > 0;
-  const ctaLabel =
-    submitting
-      ? mode === "temp"
-        ? "Applying..."
-        : "Creating..."
-      : mode === "temp"
-        ? activeSnapshot
-          ? "Update Temporary Swap"
-          : "Apply Temporarily to Routine"
-        : "Save as New Backup Routine";
+  const ctaLabel = submitting
+    ? mode === "temp"
+      ? "Applying..."
+      : "Creating..."
+    : mode === "temp"
+      ? activeSnapshot
+        ? "Update Temporary Swap"
+        : "Apply Temporarily to Routine"
+      : "Save as New Backup Routine";
 
   return (
     <div className="space-y-4 pb-36 md:pb-8">
@@ -282,8 +284,11 @@ export function RoutineForker({
           <div className="space-y-3">
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
               Swaps your routine inside Hevy using{" "}
-              <strong className="font-semibold text-[var(--hevy-text)]">0 extra routine slots</strong>{" "}
-              (works on Free accounts at 4/4 routines). Start your normal routine in Hevy with calibrated weights pre-filled, then restore after.
+              <strong className="font-semibold text-[var(--hevy-text)]">
+                0 extra routine slots
+              </strong>{" "}
+              (works on Free accounts at 4/4 routines). Start your normal routine in Hevy with
+              calibrated weights pre-filled, then restore after.
             </p>
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-3">
               <span className="text-[13px] font-medium text-[var(--hevy-text)]">
@@ -506,10 +511,7 @@ export function RoutineForker({
                         key={alt.backup_template_id}
                         type="button"
                         onClick={() =>
-                          selectBackupForExercise(
-                            item.original_template_id,
-                            alt.backup_template_id,
-                          )
+                          selectBackupForExercise(item.original_template_id, alt.backup_template_id)
                         }
                         className="rounded-full border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--hevy-text)] transition hover:border-[var(--hevy-blue-soft-border)] hover:text-[var(--hevy-blue)] cursor-pointer"
                       >

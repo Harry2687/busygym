@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   BookOpen,
   Check,
@@ -11,14 +10,15 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import { useState } from "react";
 import {
-  CalibratedSwap,
-  DashboardResponse,
-  NoteDiff,
-  RoutineExerciseItem,
   api,
+  type CalibratedSwap,
+  type DashboardResponse,
   formatEquipment,
   formatSwapWeight,
+  type NoteDiff,
+  type RoutineExerciseItem,
 } from "../api/client";
 import { EquipmentAvatar } from "../components/HevyUI";
 import { QuickSwapPanel } from "../components/QuickSwapPanel";
@@ -146,7 +146,11 @@ export function Dashboard({
       setExpandedSwapKey(null);
       await onRefresh();
       onToast(
-        action === "pin" ? "Pinned backup" : action === "exclude" ? "Swapped suggestion" : "Reset overrides",
+        action === "pin"
+          ? "Pinned backup"
+          : action === "exclude"
+            ? "Swapped suggestion"
+            : "Reset overrides",
         "success",
       );
     } catch (err) {
@@ -379,9 +383,7 @@ export function Dashboard({
           selected={selectedDiffIds}
           syncing={syncing}
           isDemo={isDemo}
-          onToggle={(id) =>
-            setSelectedDiffIds((prev) => ({ ...prev, [id]: !prev[id] }))
-          }
+          onToggle={(id) => setSelectedDiffIds((prev) => ({ ...prev, [id]: !prev[id] }))}
           onClose={() => setSyncModalOpen(false)}
           onConfirm={handleSyncConfirmed}
         />
@@ -654,6 +656,7 @@ function ExerciseCard({
 }
 
 interface DiffLine {
+  id: string;
   kind: "same" | "removed" | "added";
   text: string;
 }
@@ -667,8 +670,7 @@ function computeLineDiff(before: string, after: string): DiffLine[] {
 
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      dp[i][j] =
-        a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
 
@@ -677,22 +679,24 @@ function computeLineDiff(before: string, after: string): DiffLine[] {
   let j = 0;
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) {
-      lines.push({ kind: "same", text: a[i] });
+      lines.push({ id: `same-${i}-${j}`, kind: "same", text: a[i] });
       i++;
       j++;
     } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      lines.push({ kind: "removed", text: a[i] });
+      lines.push({ id: `removed-${i}`, kind: "removed", text: a[i] });
       i++;
     } else {
-      lines.push({ kind: "added", text: b[j] });
+      lines.push({ id: `added-${j}`, kind: "added", text: b[j] });
       j++;
     }
   }
   while (i < a.length) {
-    lines.push({ kind: "removed", text: a[i++] });
+    lines.push({ id: `removed-${i}`, kind: "removed", text: a[i] });
+    i++;
   }
   while (j < b.length) {
-    lines.push({ kind: "added", text: b[j++] });
+    lines.push({ id: `added-${j}`, kind: "added", text: b[j] });
+    j++;
   }
   return lines;
 }
@@ -768,9 +772,9 @@ function SyncDiffModal({
 
                 {diffLines ? (
                   <div className="mt-2.5 overflow-hidden rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] py-1.5 font-mono text-[11px] leading-relaxed">
-                    {diffLines.map((line, idx) => (
+                    {diffLines.map((line) => (
                       <div
-                        key={idx}
+                        key={line.id}
                         className={`whitespace-pre-wrap break-words px-3 py-0.5 ${
                           line.kind === "removed"
                             ? "bg-[var(--hevy-danger-bg)] text-[var(--hevy-danger-text)]"
