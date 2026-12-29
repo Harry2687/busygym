@@ -2,35 +2,62 @@
 
 An independent companion app for Hevy that keeps your training moving when the gym is packed.
 
+- **Live App:** [https://busygym.harrys-lab.com](https://busygym.harrys-lab.com) (includes instant **Try Demo** with no sign-in required, or **Connect with Hevy** with no Hevy Pro required)
+- **Privacy & Data Handling:** [https://busygym.harrys-lab.com/privacy](https://busygym.harrys-lab.com/privacy)
+
 ## What It Does
-- **Calibrated Backup Swaps:** Analyzes your Hevy workout history with Polars to recommend top biomechanically equivalent swaps using different equipment, calibrated to your actual strength (direct history first, transparent ratio transfer estimates second).
-- **Non-Destructive Pinned Notes Sync:** Writes compact swap lines directly into Hevy's native exercise Pinned Notes inside clearly bounded markers, preserving all existing personal notes and supporting one-click clean removal.
-- **Equipment-Outage Routine Forker:** Generates full fallback routines (e.g., No Cables, No Squat Rack, Dumbbells Only, Hotel Gym) with calibrated target weights and pushes them into a `BusyGym Backups` folder in Hevy.
-- **Webhook Auto-Refresh:** Verifies `Hevy-Signature` HMAC payloads on `workout.created` events, responds immediately with HTTP `200 OK`, and refreshes swap weights in the background.
+
+- **Calibrated Backup Swaps (Swap Notes):** Analyzes your personal Hevy workout history with Polars to recommend biomechanically equivalent swaps using different equipment, calibrated to your actual strength:
+  - **Tier 1 (Direct History):** Time-decayed Epley e1RM (90-day half-life, warm-up sets excluded) projected to your routine's exact rep range.
+  - **Tier 2 (Biomechanical Transfer):** Pattern-specific equipment transfer ratios with a conservative 6% familiarity buffer for backups you have never logged.
+  - **Real Gym Increments:** Rounds weights to loadable increments (barbell, machine/cable stacks, and Hevy's combined-total bilateral dumbbell convention such as `~64 kg (32/ea)`).
+- **Non-Destructive Pinned Notes Sync:** Writes compact, time-invariant swap blocks inside clearly bounded `--- BusyGym Swaps ---` / `--- /BusyGym ---` delimiters with a line-by-line diff preview modal before writing, leaving all personal notes intact and supporting one-click cleanup.
+- **Quick Swap Lookup:** Search any exercise in the catalog for instant calibrated backups even with zero saved routines.
+- **Adapt Routine (Equipment-Outage Planner):** Rework a routine around unavailable equipment (No Cables, No Squat Rack, Dumbbells Only, Hotel Gym, or custom toggles) with per-exercise Swap/Keep controls and alternative cycling:
+  - **Temporary In-Place Swap:** Snapshots your routine and updates it in place (0 extra routine slots, safe for Hevy's Free-tier 4-routine cap) with **1-Tap Restore** or automatic restoration once you log the workout.
+  - **Save New Copy:** Optionally pushes an adapted fallback into a `BusyGym Backups` folder in Hevy.
+- **Webhook Auto-Refresh & Auto-Restore:** Verifies `Hevy-Signature` HMAC-SHA256 payloads on `workout.created` events, responds immediately with HTTP `200 OK`, caches the new workout, restores active temporary routine swaps, and refreshes swap weights in the background.
+
+## Privacy & Security
+
+- **Zero cross-user aggregation & zero AI training:** Deterministic Polars math runs strictly on your own Hevy history.
+- **Encrypted OAuth tokens at rest:** Hevy OAuth 2.0 tokens are Fernet-encrypted at rest (`enc:v1:`) with per-user locking for single-use rotating refresh tokens.
+- **Hardened & reversible:** Same-origin CSRF guard, per-IP rate limiting, isolated per-session Demo Mode, one-click BusyGym block removal, and full account/data deletion from Settings.
+
+## Tech Stack
+
+- **Backend:** Python 3.12, FastAPI, SQLModel (SQLite), Polars, httpx, cryptography (`uv`)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (`bun`)
+- **Deployment:** Non-root multi-stage Docker container (`Dockerfile`), GitHub Actions -> GHCR
 
 ## Local Development
 
-1. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID` and `HEVY_CLIENT_SECRET` from `https://developers.hevy.com/apps`.
+1. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET`, and `SESSION_SECRET` from `https://developers.hevy.com/apps`.
 2. Start the backend:
    ```bash
-   cd backend
-   uv sync
-   uv run uvicorn app.main:app --reload --port 8000
+   uv sync --project backend
+   uv run --directory backend uvicorn app.main:app --reload --port 8000
    ```
 3. Start the frontend:
    ```bash
-   cd frontend
-   bun install
-   bun run dev
+   bun install --cwd frontend
+   bun run --cwd frontend dev
    ```
-4. Open `http://localhost:5173`. You can connect your Hevy account via OAuth or explore immediately using Demo Mode.
+4. Open `http://localhost:5173`. Connect your Hevy account via OAuth or explore immediately with **Try Demo**.
 
-## Testing
+## Testing & Verification
 
 ```bash
-cd backend
-uv run pytest
+# Backend tests (use a temp DB path to avoid modifying local busygym.db)
+DATABASE_URL=sqlite:////tmp/busygym_pytest.db uv run --directory backend pytest -v
+
+# Backend lint
+uv run --directory backend ruff check app tests
+
+# Frontend typecheck & production build
+bun run --cwd frontend build
 ```
 
 ## Disclaimer
+
 BusyGym is an independent companion app built with the Hevy API and is not affiliated with, sponsored by, or endorsed by Hevy Studios, S.L.
