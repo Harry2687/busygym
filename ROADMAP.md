@@ -37,8 +37,8 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 - [x] **Custom App Icon, Favicon, OG Social Card & PWA Manifest:** Original BusyGym vector mark (`favicon.svg`, `icon-192.png`, `icon-512.png`, `og-card.png`, `manifest.json`) added and configured as the Public Logo URL on the OAuth app.
 - [x] **Empty-State / New-Account & Single-Station UX:** Added Quick Swap Lookup, per-exercise Swap/Keep + alternative cycling in Adapt Routine, Methodology ("How Calibration Works") modal, and fixed demo bilateral DB weights + `weight_unit` sync preservation.
 - [x] **Cloud-Native GCP + Neon Migration:** Migrated SQLite data to Neon Postgres, deployed Cloud Run (`us-west1`) with Cloud Tasks OIDC webhook worker and Secret Manager, cut over Cloudflare DNS (Proxied Full Strict), configured 5 AUD/mo budget alert, replaced GHCR with GitHub Actions WIF auto-deploy to Cloud Run, and decommissioned the homeserver container.
-- [ ] **Optional `X-Origin-Verify` Transform Rule:** Add Cloudflare Transform Rule injecting `X-Origin-Verify` and bind `ORIGIN_VERIFY_SECRET` in GCP Secret Manager.
-- [ ] **Commit `~/home-server` cleanup:** Review and commit the BusyGym removal diff in `~/home-server` on your homeserver.
+- [x] **Optional `X-Origin-Verify` Transform Rule:** Added Cloudflare Request Header Transform Rule injecting `X-Origin-Verify` and bound `ORIGIN_VERIFY_SECRET` in GCP Secret Manager (verified `HTTP 200` via Cloudflare and `HTTP 403` on direct `ghs.googlehosted.com` bypass).
+- [x] **Commit `~/home-server` cleanup:** Removed BusyGym compose/Caddy/env entries and old SQLite `appdata/busygym` directory on `homeserver`, and committed the cleanup in `~/home-server`.
 
 ### 3. Hevy OAuth Integration Review (For >10 Users / Community Choice)
 - [x] Submitted **Integration Review** at `https://developers.hevy.com/apps` (Dec 26) with direct `/privacy` URL (`https://busygym.harrys-lab.com/privacy`) and live demo link.
