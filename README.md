@@ -16,24 +16,25 @@ An independent companion app for Hevy that keeps your training moving when the g
 - **Adapt Routine (Equipment-Outage Planner):** Rework a routine around unavailable equipment (No Cables, No Squat Rack, Dumbbells Only, Hotel Gym, or custom toggles) with per-exercise Swap/Keep controls and alternative cycling:
   - **Temporary In-Place Swap:** Snapshots your routine and updates it in place (0 extra routine slots, safe for Hevy's Free-tier 4-routine cap) with **1-Tap Restore** or automatic restoration once you log the workout.
   - **Save New Copy:** Optionally pushes an adapted fallback into a `BusyGym Backups` folder in Hevy.
-- **Webhook Auto-Refresh & Auto-Restore:** Verifies `Hevy-Signature` HMAC-SHA256 payloads on `workout.created` events, responds immediately with HTTP `200 OK`, caches the new workout, restores active temporary routine swaps, and refreshes swap weights in the background.
+- **Webhook Auto-Refresh & Auto-Restore:** Verifies `Hevy-Signature` HMAC-SHA256 payloads on `workout.created` events, responds immediately with HTTP `200 OK`, and enqueues processing onto Google Cloud Tasks (calling an OIDC-verified internal worker endpoint, with FastAPI `BackgroundTasks` fallback in local dev) to cache the workout, restore active temporary swaps, and refresh swap weights.
 
 ## Privacy & Security
 
 - **Zero cross-user aggregation & zero AI training:** Deterministic Polars math runs strictly on your own Hevy history.
-- **Encrypted OAuth tokens at rest:** Hevy OAuth 2.0 tokens are Fernet-encrypted at rest (`enc:v1:`) with per-user locking for single-use rotating refresh tokens.
-- **Hardened & reversible:** Same-origin CSRF guard, per-IP rate limiting, isolated per-session Demo Mode, one-click BusyGym block removal, and full account/data deletion from Settings.
+- **Encrypted OAuth tokens at rest:** Hevy OAuth 2.0 tokens are Fernet-encrypted at rest (`enc:v1:`) with per-user locking for single-use rotating refresh tokens and secrets stored in GCP Secret Manager.
+- **Hardened & reversible:** Cloudflare-aware per-IP rate limiting (`CF-Connecting-IP`), optional `X-Origin-Verify` header enforcement, same-origin CSRF guard, OIDC-authenticated webhook worker, isolated per-session Demo Mode, one-click BusyGym block removal, and full account/data deletion from Settings.
 
 ## Tech Stack
 
-- **Backend:** Python 3.12, FastAPI, SQLModel (SQLite), Polars, httpx, cryptography (`uv`)
+- **Backend:** Python 3.12, FastAPI, SQLModel, Alembic, psycopg 3, Polars, httpx, cryptography (`uv`)
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (`bun`)
-- **Deployment:** Non-root multi-stage Docker container (`Dockerfile`), GitHub Actions -> GHCR
+- **Database:** Neon Serverless Postgres (AWS `us-west-2`) in production; local SQLite in development
+- **Cloud & CI/CD:** Google Cloud Run (`us-west1`, scale-to-zero, `--no-default-url`), Google Cloud Tasks, GCP Secret Manager, Artifact Registry, Cloudflare DNS/Proxy, GitHub Actions (keyless Workload Identity Federation)
 
 ## Local Development
 
 1. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET`, and `SESSION_SECRET` from `https://developers.hevy.com/apps`.
-2. Start the backend:
+2. Start the backend (uses local SQLite and `BackgroundTasks` automatically):
    ```bash
    uv sync --project backend
    uv run --directory backend uvicorn app.main:app --reload --port 8000
@@ -52,11 +53,22 @@ An independent companion app for Hevy that keeps your training moving when the g
 DATABASE_URL=sqlite:////tmp/busygym_pytest.db uv run --directory backend pytest -v
 
 # Backend lint
-uv run --directory backend ruff check app tests
+uv run --directory backend ruff check app tests alembic
 
 # Frontend typecheck & production build
 bun run --cwd frontend build
 ```
+
+## Database Migrations & Deployment
+
+- Pushes and PRs to `main` run backend tests, `ruff`, and the frontend build via `.github/workflows/deploy.yml`.
+- Production deploys to Cloud Run trigger explicitly on semver tags (`git tag -a v0.2.4 -m "Release v0.2.4" && git push origin main v0.2.4`) or manual **Run workflow** (`workflow_dispatch`) in GitHub Actions, building the image on GitHub Actions and pushing to GCP Artifact Registry.
+- When changing SQLModel tables in `backend/app/db/models.py`, generate and apply an Alembic migration against Neon's unpooled connection before deploying:
+  ```bash
+  DATABASE_URL=sqlite:////tmp/alembic_tmp.db uv run --directory backend alembic revision --autogenerate -m "describe change"
+  rm -f /tmp/alembic_tmp.db
+  DATABASE_URL_UNPOOLED="$(neon connection-string --pooled=false)" uv run --directory backend alembic upgrade head
+  ```
 
 ## Disclaimer
 

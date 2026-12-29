@@ -4,12 +4,15 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 
 ---
 
-## Current Status (v0.2.3 — Live)
+## Current Status (Cloud-Native GCP + Neon — Live)
 
 - **Production URL:** `https://busygym.harrys-lab.com` (Privacy: `https://busygym.harrys-lab.com/privacy`)
 - **Repository:** `https://github.com/Harry2687/busygym`
-- **Container Image:** `ghcr.io/harry2687/busygym:0.2.3` (built via `.github/workflows/docker.yml` on `v*` tags)
-- **Hosting:** Deployed on `homeserver` (`~/home-server/compose/busygym/docker-compose.yml`) behind Caddy TLS + CrowdSec on an isolated Docker network (`busygym-network`, `10.28.0.0/24`), non-root (`1000:1000`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, persistent SQLite mounted at `~/home-server/appdata/busygym:/data`.
+- **Container Image:** `us-west1-docker.pkg.dev/busygym-prod/busygym/busygym` (built on GitHub Actions and deployed on `v*` tags or manual dispatch via `.github/workflows/deploy.yml` using keyless GCP Workload Identity Federation; Artifact Registry cleanup policy retains the 3 most recent versions).
+- **Compute & Networking:** Google Cloud Run (`busygym-prod`, `us-west1`, scale-to-zero, `--max-instances=1`, `--no-default-url`, `--ingress=all`, custom domain mapping for `busygym.harrys-lab.com` behind Cloudflare Proxied Full Strict). Self-hosted `homeserver` container and GHCR workflow are decommissioned.
+- **Database:** Neon Serverless Postgres (AWS `us-west-2`, project `soft-credit-05906535`, org `org-small-pine-22204823`), managed with `psycopg[binary]` and Alembic migrations (`backend/alembic/`).
+- **Webhooks:** `POST /api/webhooks/hevy` verifies `Hevy-Signature`, returns HTTP `200 OK`, and enqueues jobs onto Google Cloud Tasks (`us-west1/hevy-webhooks`), which invokes `POST /api/webhooks/internal/process` with an OIDC token minted by `busygym-tasks-invoker@busygym-prod.iam.gserviceaccount.com`. Local dev falls back to FastAPI `BackgroundTasks`.
+- **Secrets & Cost Guardrails:** `HEVY_CLIENT_SECRET`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and Neon `DATABASE_URL` stored in GCP Secret Manager; 5 AUD/month GCP Billing Budget alert configured on `busygym-prod` (50%/90%/100% actual + 100% forecasted).
 - **Hevy OAuth App:** Live Redirect URI (`https://busygym.harrys-lab.com/auth/callback`), Webhook URL (`https://busygym.harrys-lab.com/api/webhooks/hevy`), and Public Logo URL (`https://busygym.harrys-lab.com/icon-512.png`) configured at `https://developers.hevy.com/apps`. Submitted for **Integration Review** on Dec 26 (currently under review).
 
 ### Implemented Features
@@ -17,7 +20,7 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 - **Calibration Engine (`backend/app/engine/`):** Movement-pattern taxonomy (infers `cable` from titles since Hevy's API labels cable lifts as `machine`, demotes resistance bands/obscure gear, boosts gym staples), Polars 3-tier e1RM calibration calibrated to Hevy's combined-total bilateral dumbbell convention (`~64 kg (32/ea)`), real gym increment rounding, and weighted-bodyweight + rep-outlier handling.
 - **Swap Notes & Quick Swap Lookup:** Time-invariant bounded blocks (`--- BusyGym Swaps ---` / `--- /BusyGym ---`), line-by-line before/after diff preview modal, 1-click strip/cleanup, and Quick Swap Lookup (works with 0 saved routines).
 - **Adapt Routine:** Supports **Temporary In-Place Swap + 1-Tap Restore** (0 extra routine slots via `PUT /v1/routines/{id}`, Free-tier 4-routine cap safe, automatic webhook restore after logging the workout), **Save New Copy** (`BusyGym Backups` folder), and per-exercise Swap/Keep + alternative cycling.
-- **Hardening & Demo Mode:** Per-IP sliding-window rate limits, same-origin CSRF guard, security headers, direct `/privacy` route + `HEAD` support for static assets, and isolated per-session Demo Mode (24h TTL / 40-session cap).
+- **Hardening & Demo Mode:** Cloudflare-aware per-IP sliding-window rate limits (`CF-Connecting-IP`), optional `X-Origin-Verify` header enforcement, same-origin CSRF guard, OIDC-verified internal webhook worker, security headers, direct `/privacy` route + `HEAD` support for static assets, and isolated per-session Demo Mode (24h TTL / 40-session cap).
 - **UI & PWA (`frontend/`):** Hevy-aligned Light/Dark theme (`#F7F8FA` / `#000000` / `#1D82F5` / `#0A84FF`), iOS PWA safe-area insets + light-mode status-bar backdrop, custom swap-bell brand icons + OG card + manifest, and "How Calibration Works" methodology modal.
 
 ---
@@ -30,11 +33,12 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 - [x] **Live Webhook Delivery:** Verified `workout.created` verifies `Hevy-Signature`, returns HTTP `200 OK`, caches the workout, auto-restores temporary swaps, and refreshes pinned notes.
 - [x] **iOS PWA Safe-Area Check:** Verified header and status bar layout in iOS Home Screen web app (`v0.2.2`).
 
-### 2. Product Polish & Judge-Proofing
+### 2. Cloud Migration & Product Polish
 - [x] **Custom App Icon, Favicon, OG Social Card & PWA Manifest:** Original BusyGym vector mark (`favicon.svg`, `icon-192.png`, `icon-512.png`, `og-card.png`, `manifest.json`) added and configured as the Public Logo URL on the OAuth app.
 - [x] **Empty-State / New-Account & Single-Station UX:** Added Quick Swap Lookup, per-exercise Swap/Keep + alternative cycling in Adapt Routine, Methodology ("How Calibration Works") modal, and fixed demo bilateral DB weights + `weight_unit` sync preservation.
-- [x] **Repo & Documentation Cleanup:** Updated `README.md`, `ROADMAP.md`, and package/app version strings to `0.2.3`.
-- [ ] **Push `homeserver` config commit:** Commit and push `~/home-server/compose/busygym/docker-compose.yml` (`0.2.3`) in `~/home-server` if keeping that repo synced remotely.
+- [x] **Cloud-Native GCP + Neon Migration:** Migrated SQLite data to Neon Postgres, deployed Cloud Run (`us-west1`) with Cloud Tasks OIDC webhook worker and Secret Manager, cut over Cloudflare DNS (Proxied Full Strict), configured 5 AUD/mo budget alert, replaced GHCR with GitHub Actions WIF auto-deploy to Cloud Run, and decommissioned the homeserver container.
+- [ ] **Optional `X-Origin-Verify` Transform Rule:** Add Cloudflare Transform Rule injecting `X-Origin-Verify` and bind `ORIGIN_VERIFY_SECRET` in GCP Secret Manager.
+- [ ] **Commit `~/home-server` cleanup:** Review and commit the BusyGym removal diff in `~/home-server` on your homeserver.
 
 ### 3. Hevy OAuth Integration Review (For >10 Users / Community Choice)
 - [x] Submitted **Integration Review** at `https://developers.hevy.com/apps` (Dec 26) with direct `/privacy` URL (`https://busygym.harrys-lab.com/privacy`) and live demo link.
@@ -58,13 +62,13 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 
 ---
 
-## Development & Release Workflow
+## Development, Deployment & Live Observability
 
 ### Local Dev & Verification
 ```bash
 # Backend tests & lint (use a temp DB path to avoid touching local dev busygym.db)
 DATABASE_URL=sqlite:////tmp/busygym_pytest.db uv run --directory backend pytest -v
-uv run --directory backend ruff check app tests
+uv run --directory backend ruff check app tests alembic
 
 # Frontend typecheck & build
 bun run --cwd frontend build
@@ -74,14 +78,28 @@ uv run --directory backend uvicorn app.main:app --reload --port 8000
 bun run --cwd frontend dev
 ```
 
-### Releasing a New Version to `homeserver`
-1. Commit changes on `main` (never commit `.env` or `*.db`).
-2. Tag and push a semver release (e.g., `git tag -a v0.2.4 -m "Release v0.2.4" && git push origin main v0.2.4`).
-3. Wait for GitHub Actions to publish `ghcr.io/harry2687/busygym:0.2.4`.
-4. Update the explicit image tag in `~/home-server/compose/busygym/docker-compose.yml` on `homeserver`, then run:
-   ```bash
-   cd ~/home-server && docker compose pull busygym && docker compose up -d busygym
-   ```
+### Deploying to Cloud Run
+- **CI on `main`:** Every push and PR to `main` runs backend `pytest`, `ruff`, and `bun run build` in `.github/workflows/deploy.yml`.
+- **Production release (`v*` tag or manual dispatch):** Tag a release (`git tag -a v0.2.4 -m "Release v0.2.4" && git push origin main v0.2.4`) or trigger **Run workflow** in GitHub Actions. The workflow builds a `linux/amd64` image on GitHub Actions, pushes it to GCP Artifact Registry, deploys the new Cloud Run revision, and smoke-tests `/api/health`.
+- **Database schema changes:** Generate a migration locally, review it, and apply against Neon's unpooled URL before pushing code that expects new columns:
+  ```bash
+  DATABASE_URL=sqlite:////tmp/alembic_tmp.db uv run --directory backend alembic revision --autogenerate -m "describe change"
+  rm -f /tmp/alembic_tmp.db
+  DATABASE_URL_UNPOOLED="$(neon connection-string --pooled=false)" uv run --directory backend alembic upgrade head
+  ```
+
+### Live Observability
+```bash
+# Live-tail Cloud Run logs
+gcloud beta run services logs tail busygym --region=us-west1 --project=busygym-prod
+
+# Inspect Cloud Tasks webhook queue
+gcloud tasks list --queue=hevy-webhooks --location=us-west1 --project=busygym-prod
+
+# Check Neon project & branches
+neon projects get soft-credit-05906535
+neon branches list
+```
 
 ---
 
@@ -90,4 +108,4 @@ bun run --cwd frontend dev
 - No AI model training on Hevy user data.
 - Never overwrite user-written pinned notes; always keep changes inside bounded BusyGym delimiters.
 - Present BusyGym clearly as an independent companion app (no Hevy logo or implied endorsement).
-- Keep `homeserver` container isolated on `busygym-network` (`10.28.0.0/24`) — never attach it to `proxy-network`.
+- Keep Cloud Run hardened (`--no-default-url`, least-privilege service accounts, OIDC-verified webhook worker, secrets in GCP Secret Manager).
