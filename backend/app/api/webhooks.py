@@ -175,6 +175,8 @@ async def receive_hevy_webhook(
         session.add(log)
         session.commit()
         session.refresh(log)
+        if log.id is None:
+            raise RuntimeError("WebhookEventLog.id was not populated after commit")
 
         if settings.cloud_tasks_enabled:
             try:

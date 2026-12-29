@@ -2,7 +2,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.api.demo import reset_demo_user, seed_demo_user
 from app.api.service import (
@@ -390,7 +390,7 @@ def list_webhook_logs(
     rows = session.exec(
         select(WebhookEventLog)
         .where(WebhookEventLog.user_id == user.id)
-        .order_by(WebhookEventLog.received_at.desc())
+        .order_by(col(WebhookEventLog.received_at).desc())
         .limit(15)
     ).all()
     return {

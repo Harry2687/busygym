@@ -2,7 +2,7 @@ import json
 import uuid
 from datetime import timedelta, timezone
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.db.models import (
     DEFAULT_EQUIPMENT,
@@ -138,7 +138,7 @@ def prune_demo_users(session: Session) -> None:
     now = utcnow()
     cutoff = now - timedelta(hours=DEMO_TTL_HOURS)
     demo_users = session.exec(
-        select(User).where(User.is_demo == True).order_by(User.created_at.asc())  # noqa: E712
+        select(User).where(User.is_demo == True).order_by(col(User.created_at).asc())  # noqa: E712
     ).all()
 
     remaining: list[User] = []

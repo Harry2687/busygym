@@ -450,7 +450,11 @@ def list_lookup_catalog(session: Session, user: User) -> list[dict[str, Any]]:
     catalog = load_user_catalog(session, user.id)
     perf_map = load_user_performance(session, user.id)
     logged_ids = set(perf_map.keys())
-    items = [
+    sorted_catalog = sorted(
+        catalog,
+        key=lambda c: (c.template_id not in logged_ids, c.title.lower()),
+    )
+    return [
         {
             "template_id": c.template_id,
             "title": c.title,
@@ -458,10 +462,8 @@ def list_lookup_catalog(session: Session, user: User) -> list[dict[str, Any]]:
             "primary_muscle": c.primary_muscle,
             "logged": c.template_id in logged_ids,
         }
-        for c in catalog
+        for c in sorted_catalog
     ]
-    items.sort(key=lambda x: (not x["logged"], x["title"].lower()))
-    return items
 
 
 def lookup_exercise_swaps(

@@ -1,4 +1,5 @@
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.api.security import _client_ip
@@ -22,14 +23,20 @@ def test_database_url_normalization():
 
 
 def test_cf_connecting_ip_takes_precedence():
-    class _Req:
-        headers = {
-            "cf-connecting-ip": "198.51.100.42",
-            "x-forwarded-for": "10.0.0.1, 172.16.0.1",
+    req = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/me",
+            "headers": [
+                (b"cf-connecting-ip", b"198.51.100.42"),
+                (b"x-forwarded-for", b"10.0.0.1, 172.16.0.1"),
+            ],
+            "client": None,
         }
-        client = None
+    )
 
-    assert _client_ip(_Req()) == "198.51.100.42"
+    assert _client_ip(req) == "198.51.100.42"
 
 
 def test_origin_verify_header_enforced_when_configured(monkeypatch):
