@@ -12,6 +12,8 @@ COPY backend/pyproject.toml backend/uv.lock ./backend/
 RUN uv sync --project backend --frozen --no-dev
 
 COPY backend/app ./backend/app
+COPY backend/alembic.ini ./backend/alembic.ini
+COPY backend/alembic ./backend/alembic
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
 RUN groupadd -g 1000 appuser \

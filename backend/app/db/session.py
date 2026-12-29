@@ -7,9 +7,17 @@ from app.config import get_settings
 
 _settings = get_settings()
 _db_url = _settings.resolved_database_url
-_connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
 
-engine = create_engine(_db_url, connect_args=_connect_args)
+if _db_url.startswith("sqlite"):
+    engine = create_engine(_db_url, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(
+        _db_url,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        pool_size=5,
+        max_overflow=5,
+    )
 
 if _db_url.startswith("sqlite"):
 

@@ -29,3 +29,4 @@ frontend/.vite/
 .DS_Store
 .vscode/
 .idea/
+.neon

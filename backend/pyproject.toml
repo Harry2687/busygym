@@ -12,6 +12,11 @@ dependencies = [
     "pydantic-settings>=2.6.0",
     "itsdangerous>=2.2.0",
     "cryptography>=44.0.0",
+    "psycopg[binary]>=3.2.0",
+    "alembic>=1.14.0",
+    "google-cloud-tasks>=2.16.0",
+    "google-auth>=2.35.0",
+    "requests>=2.32.0",
 ]
 
 [dependency-groups]
