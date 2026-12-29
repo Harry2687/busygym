@@ -178,3 +178,72 @@ def test_demo_end_to_end_flow_and_webhook_endpoint():
                 headers={"Hevy-Signature": sig},
             )
             assert ok_wh.status_code == 200
+
+
+def test_cloud_tasks_enqueue_and_oidc_internal_worker(monkeypatch):
+    monkeypatch.setenv("HEVY_CLIENT_SECRET", "wh_secret_123")
+    monkeypatch.setenv("GCP_PROJECT_ID", "busygym-prod")
+    monkeypatch.setenv("CLOUD_TASKS_LOCATION", "us-west1")
+    monkeypatch.setenv("CLOUD_TASKS_QUEUE", "hevy-webhooks")
+    monkeypatch.setenv(
+        "CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL",
+        "webhook-worker@busygym-prod.iam.gserviceaccount.com",
+    )
+    monkeypatch.setenv("BACKEND_URL", "https://busygym.harrys-lab.com")
+    get_settings.cache_clear()
+
+    enqueued: list[tuple[int, str, str]] = []
+
+    async def _fake_enqueue(log_id: int, user_id: str, workout_id: str, settings):
+        enqueued.append((log_id, user_id, workout_id))
+        return "projects/busygym-prod/locations/us-west1/queues/hevy-webhooks/tasks/t1"
+
+    def _fake_verify_oidc(token: str, settings):
+        if token != "valid-google-oidc-jwt":
+            raise ValueError("Invalid token")
+        return {
+            "iss": "https://accounts.google.com",
+            "email": settings.cloud_tasks_service_account_email,
+            "email_verified": True,
+        }
+
+    monkeypatch.setattr("app.api.webhooks.enqueue_webhook_task", _fake_enqueue)
+    monkeypatch.setattr("app.api.webhooks.verify_cloud_tasks_oidc_token", _fake_verify_oidc)
+
+    try:
+        app = create_app()
+        with TestClient(app) as client:
+            raw = b'{"type":"workout.created","userId":"u_cloud","workoutId":"w_cloud"}'
+            sig = "sha256=" + hmac.new(b"wh_secret_123", raw, hashlib.sha256).hexdigest()
+
+            resp = client.post(
+                "/api/webhooks/hevy",
+                content=raw,
+                headers={"Hevy-Signature": sig},
+            )
+            assert resp.status_code == 200
+            assert len(enqueued) == 1
+            log_id, user_id, workout_id = enqueued[0]
+            assert (user_id, workout_id) == ("u_cloud", "w_cloud")
+
+            # Missing or invalid OIDC token is rejected.
+            payload = {"log_id": log_id, "user_id": user_id, "workout_id": workout_id}
+            assert client.post("/api/webhooks/internal/process", json=payload).status_code == 401
+            assert (
+                client.post(
+                    "/api/webhooks/internal/process",
+                    json=payload,
+                    headers={"Authorization": "Bearer bad-jwt"},
+                ).status_code
+                == 401
+            )
+
+            # Valid OIDC token processes the webhook event (unknown user -> ignored cleanly).
+            ok = client.post(
+                "/api/webhooks/internal/process",
+                json=payload,
+                headers={"Authorization": "Bearer valid-google-oidc-jwt"},
+            )
+            assert ok.status_code == 200
+    finally:
+        get_settings.cache_clear()
