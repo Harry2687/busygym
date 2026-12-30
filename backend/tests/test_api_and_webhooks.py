@@ -25,9 +25,18 @@ def test_demo_end_to_end_flow_and_webhook_endpoint():
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
 
+        anon_boot = client.get("/api/bootstrap").json()
+        assert anon_boot["authenticated"] is False
+        assert anon_boot["dashboard"] is None
+
         # Enter Demo Mode
         resp = client.post("/api/demo/enter")
         assert resp.status_code == 200
+
+        boot = client.get("/api/bootstrap").json()
+        assert boot["authenticated"] is True
+        assert boot["user"]["is_demo"] is True
+        assert len(boot["dashboard"]["routines"]) >= 3
 
         me = client.get("/api/me").json()
         assert me["authenticated"] is True

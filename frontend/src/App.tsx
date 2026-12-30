@@ -71,10 +71,14 @@ export function App() {
 
   const loadState = useCallback(async () => {
     try {
-      const meRes = await api.getMe();
-      setMe(meRes);
-      if (meRes.authenticated) {
-        const dash = await api.getDashboard();
+      const boot = await api.getBootstrap();
+      setMe({
+        authenticated: boot.authenticated,
+        oauth_configured: boot.oauth_configured,
+        user: boot.user,
+      });
+      if (boot.authenticated && boot.dashboard) {
+        const dash = boot.dashboard;
         setDashboard(dash);
         setSelectedRoutineId((prev) => {
           if (prev && dash.routines.some((r) => r.routine_id === prev)) return prev;

@@ -17,6 +17,10 @@ export interface MeResponse {
   user: UserProfile | null;
 }
 
+export interface BootstrapResponse extends MeResponse {
+  dashboard: DashboardResponse | null;
+}
+
 export interface CalibratedSwap {
   backup_template_id: string;
   backup_title: string;
@@ -184,6 +188,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getBootstrap: () => apiFetch<BootstrapResponse>("/api/bootstrap"),
   getMe: () => apiFetch<MeResponse>("/api/me"),
   enterDemo: () => apiFetch<{ ok: boolean }>("/api/demo/enter", { method: "POST" }),
   resetDemo: () => apiFetch<{ ok: boolean }>("/api/demo/reset", { method: "POST" }),

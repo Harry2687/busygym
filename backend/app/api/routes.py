@@ -85,14 +85,7 @@ def health():
     return {"status": "ok"}
 
 
-@router.get("/me")
-def get_me(
-    request: Request,
-    session: Session = Depends(get_session),
-    settings: Settings = Depends(get_settings),
-):
-    user_id = read_session_user_id(request, settings)
-    user = session.get(User, user_id) if user_id else None
+def _serialize_me(user: User | None, settings: Settings) -> dict:
     if not user:
         return {
             "authenticated": False,
@@ -115,6 +108,30 @@ def get_me(
             "is_demo": user.is_demo,
         },
     }
+
+
+@router.get("/me")
+def get_me(
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
+    user_id = read_session_user_id(request, settings)
+    user = session.get(User, user_id) if user_id else None
+    return _serialize_me(user, settings)
+
+
+@router.get("/bootstrap")
+def get_bootstrap(
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
+    user_id = read_session_user_id(request, settings)
+    user = session.get(User, user_id) if user_id else None
+    me = _serialize_me(user, settings)
+    dashboard = compute_dashboard_state(session, user) if user else None
+    return {**me, "dashboard": dashboard}
 
 
 @router.post("/demo/enter")
