@@ -1,74 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
-  <title>BusyGym — Calibrated Backup Swaps for Hevy</title>
-  <defs>
-    <linearGradient id="brandBg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#248BFF"/>
-      <stop offset="100%" stop-color="#1574E6"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="630" fill="#0B0D12"/>
-  <rect x="24" y="24" width="1152" height="582" rx="28" fill="#10131A" stroke="#1E2430" stroke-width="1.5"/>
+  <title>BusyGym - Backup Swaps for Hevy</title>
+  <rect width="1200" height="630" fill="#09090B"/>
 
   <!-- Left column: Brand + Copy -->
-  <g transform="translate(72, 72)">
-    <g transform="scale(0.10546875)">
-      <rect width="512" height="512" rx="126" fill="url(#brandBg)"/>
-      <path d="M80 184H95C97.2 184 99 185.8 99 188V324C99 326.2 97.2 328 95 328H80C71.2 328 64 320.8 64 312V200C64 191.2 71.2 184 80 184Z" fill="#FFFFFF"/>
-      <rect x="114" y="152" width="50" height="208" rx="16" fill="#FFFFFF"/>
-      <rect x="348" y="152" width="50" height="208" rx="16" fill="#FFFFFF"/>
-      <path d="M417 184H432C440.8 184 448 191.2 448 200V312C448 320.8 440.8 328 432 328H417C414.8 328 413 326.2 413 324V188C413 185.8 414.8 184 417 184Z" fill="#FFFFFF"/>
-      <path d="M185 203H282V186.5C282 180.4 289.2 177.2 293.7 181.3L326.6 210.8C329.7 213.6 329.7 218.4 326.6 221.2L293.7 250.7C289.2 254.8 282 251.6 282 245.5V229H185C183.3 229 182 227.7 182 226V206C182 204.3 183.3 203 185 203Z" fill="#FFFFFF"/>
-      <path d="M327 309H230V325.5C230 331.6 222.8 334.8 218.3 330.7L185.4 301.2C182.3 298.4 182.3 293.6 185.4 290.8L218.3 261.3C222.8 257.2 230 260.4 230 266.5V283H327C328.7 283 330 284.3 330 286V306C330 307.7 328.7 309 327 309Z" fill="#FFFFFF"/>
+  <g transform="translate(72, 74)">
+    <g transform="translate(0, 4) scale(0.088)">
+      <path d="M80 184H95C97.2 184 99 185.8 99 188V324C99 326.2 97.2 328 95 328H80C71.2 328 64 320.8 64 312V200C64 191.2 71.2 184 80 184Z" fill="#FAFAFA"/>
+      <rect x="114" y="152" width="50" height="208" rx="16" fill="#FAFAFA"/>
+      <rect x="348" y="152" width="50" height="208" rx="16" fill="#FAFAFA"/>
+      <path d="M417 184H432C440.8 184 448 191.2 448 200V312C448 320.8 440.8 328 432 328H417C414.8 328 413 326.2 413 324V188C413 185.8 414.8 184 417 184Z" fill="#FAFAFA"/>
+      <path d="M185 203H282V186.5C282 180.4 289.2 177.2 293.7 181.3L326.6 210.8C329.7 213.6 329.7 218.4 326.6 221.2L293.7 250.7C289.2 254.8 282 251.6 282 245.5V229H185C183.3 229 182 227.7 182 226V206C182 204.3 183.3 203 185 203Z" fill="#FAFAFA"/>
+      <path d="M327 309H230V325.5C230 331.6 222.8 334.8 218.3 330.7L185.4 301.2C182.3 298.4 182.3 293.6 185.4 290.8L218.3 261.3C222.8 257.2 230 260.4 230 266.5V283H327C328.7 283 330 284.3 330 286V306C330 307.7 328.7 309 327 309Z" fill="#FAFAFA"/>
     </g>
 
-    <text x="72" y="39" fill="#FFFFFF" font-family="Arial Bold" font-size="32" font-weight="700">BUSYGYM</text>
-    <rect x="256" y="12" width="102" height="32" rx="16" fill="#162844" stroke="#2D5A9E" stroke-width="1.2"/>
-    <text x="307" y="33" text-anchor="middle" fill="#69B3FF" font-family="Arial Bold" font-size="14" font-weight="700">for Hevy</text>
+    <text x="52" y="34" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="25" font-weight="800" letter-spacing="1.4">BUSYGYM</text>
+    <text x="196" y="33" fill="#686873" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="500">for Hevy</text>
   </g>
 
-  <text x="72" y="218" fill="#FFFFFF" font-family="Arial Bold" font-size="52" font-weight="700">Never lose a set</text>
-  <text x="72" y="282" fill="#FFFFFF" font-family="Arial Bold" font-size="52" font-weight="700">to a crowded gym.</text>
+  <text x="72" y="226" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="56" font-weight="700" letter-spacing="-1.6">Never lose a set</text>
+  <text x="72" y="290" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="56" font-weight="700" letter-spacing="-1.6">to a crowded gym.</text>
 
-  <text x="72" y="346" fill="#B2BAC8" font-family="Arial" font-size="22">Calibrated backup swaps written straight</text>
-  <text x="72" y="378" fill="#B2BAC8" font-family="Arial" font-size="22">into your Hevy Pinned Notes, plus 1-tap</text>
-  <text x="72" y="410" fill="#B2BAC8" font-family="Arial" font-size="22">temporary outage routines.</text>
+  <text x="72" y="352" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="400">Backup exercises and working weights from your</text>
+  <text x="72" y="384" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="400">Hevy history, written straight into Pinned Notes</text>
+  <text x="72" y="416" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="400">or 1-tap temporary outage routines.</text>
 
-  <!-- Feature Pills -->
-  <g transform="translate(72, 462)">
-    <rect width="196" height="42" rx="21" fill="#122843" stroke="#2A6EDB" stroke-width="1.2"/>
-    <text x="98" y="26" text-anchor="middle" fill="#69B3FF" font-family="Arial Bold" font-size="15" font-weight="700">No Pro Required</text>
+  <text x="72" y="480" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="500">Works on Free Hevy accounts · Personal notes untouched</text>
 
-    <rect x="212" width="186" height="42" rx="21" fill="#10291D" stroke="#289448" stroke-width="1.2"/>
-    <text x="305" y="26" text-anchor="middle" fill="#4CE06A" font-family="Arial Bold" font-size="15" font-weight="700">1-Tap Restore</text>
-  </g>
+  <text x="72" y="556" fill="#686873" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="500">busygym.harrys-lab.com  ·  Independent companion for Hevy</text>
 
-  <text x="72" y="558" fill="#7D8699" font-family="Arial" font-size="17">busygym.harrys-lab.com  ·  Independent Companion for Hevy</text>
+  <!-- Right column: Single-layer Hevy Exercise Sheet Preview -->
+  <g transform="translate(612, 108)">
+    <rect width="516" height="414" rx="20" fill="#131316" stroke="rgba(255,255,255,0.09)" stroke-width="1.25"/>
 
-  <!-- Right column: Signature Hevy Pinned Note Card -->
-  <g transform="translate(616, 92)">
-    <rect width="512" height="446" rx="26" fill="#18191D" stroke="#2E323C" stroke-width="1.8"/>
+    <!-- Primary Exercise Header -->
+    <text x="30" y="46" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22" font-weight="700" letter-spacing="-0.3">Bench Press (Barbell)</text>
+    <text x="30" y="72" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400">Barbell · Last logged 80 kg × 8</text>
+    <text x="486" y="46" text-anchor="end" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600">3 × 8</text>
 
-    <!-- Card Header -->
-    <text x="32" y="48" fill="#4DA3FF" font-family="Arial Bold" font-size="13" font-weight="700">HEVY PINNED NOTE</text>
-    <text x="32" y="82" fill="#FFFFFF" font-family="Arial Bold" font-size="24" font-weight="700">Bench Press (Barbell)</text>
-    <rect x="402" y="48" width="78" height="34" rx="10" fill="#25272E"/>
-    <text x="441" y="71" text-anchor="middle" fill="#D4D8E1" font-family="Arial Bold" font-size="16" font-weight="700">3 × 8</text>
-    <line x1="32" y1="106" x2="480" y2="106" stroke="#292B32" stroke-width="1.2"/>
+    <line x1="0" y1="96" x2="516" y2="96" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
 
-    <!-- User Note Box -->
-    <rect x="32" y="126" width="448" height="86" rx="16" fill="#101114" stroke="#262830" stroke-width="1"/>
-    <text x="50" y="152" fill="#8A92A3" font-family="Arial Bold" font-size="12" font-weight="700">YOUR NOTE (UNTOUCHED)</text>
-    <text x="50" y="184" fill="#DCE0E8" font-family="Courier" font-size="15">Retract scapula, 1s pause on chest.</text>
+    <!-- Backup Row 1 -->
+    <text x="30" y="132" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="500">Bench Press (Dumbbell)</text>
+    <text x="30" y="156" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" font-weight="400">Dumbbell · <tspan fill="#32D74B" font-weight="500">logged 11d ago</tspan></text>
+    <text x="486" y="132" text-anchor="end" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">~64 kg (32/ea)</text>
+    <text x="486" y="156" text-anchor="end" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" font-weight="400">× 8</text>
 
-    <!-- BusyGym Swaps Box -->
-    <rect x="32" y="232" width="448" height="150" rx="16" fill="#10233B" stroke="#1D82F5" stroke-width="1.5"/>
-    <text x="50" y="260" fill="#58A9FF" font-family="Arial Bold" font-size="12" font-weight="700">--- BUSYGYM SWAPS ---</text>
-    <text x="50" y="295" fill="#FFFFFF" font-family="Courier" font-size="14.5">- Bench Press (DB): ~64 kg (32/ea) × 8</text>
-    <text x="70" y="316" fill="#4CE06A" font-family="Arial" font-size="13">logged 11d ago · direct history</text>
-    <text x="50" y="348" fill="#FFFFFF" font-family="Courier" font-size="14.5">- Chest Press (Mach): ~67.5 kg × 8</text>
-    <text x="70" y="369" fill="#69B3FF" font-family="Arial" font-size="13">estimated · 0.90x transfer ratio</text>
+    <line x1="0" y1="180" x2="516" y2="180" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
 
-    <!-- Footer -->
-    <text x="32" y="416" fill="#8A92A3" font-family="Arial" font-size="14">Auto-refreshes via webhook · 1-click clean removal</text>
+    <!-- Backup Row 2 -->
+    <text x="30" y="216" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="500">Chest Press (Machine)</text>
+    <text x="30" y="240" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" font-weight="400">Machine · est.</text>
+    <text x="486" y="216" text-anchor="end" fill="#FAFAFA" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">~67.5 kg</text>
+    <text x="486" y="240" text-anchor="end" fill="#9898A3" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" font-weight="400">× 8</text>
+
+    <!-- Flat Pinned Note Preview Footer -->
+    <path d="M1 264 H515 V394 C515 404.5 506.5 413 496 413 H20 C9.5 413 1 404.5 1 394 V264 Z" fill="#0E0E11"/>
+    <line x1="0" y1="264" x2="516" y2="264" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+
+    <text x="30" y="300" fill="#9898A3" font-family="'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace" font-size="14.5">Retract scapula, 1s pause on chest.</text>
+
+    <rect x="30" y="322" width="2.5" height="58" rx="1" fill="#0A84FF"/>
+    <text x="46" y="344" fill="#FAFAFA" font-family="'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace" font-size="14.5">- Bench Press (DB): ~64 kg (32/ea) × 8 (logged)</text>
+    <text x="46" y="370" fill="#FAFAFA" font-family="'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace" font-size="14.5">- Chest Press (Mach): ~67.5 kg × 8 (est.)</text>
   </g>
 </svg>

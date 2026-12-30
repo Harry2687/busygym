@@ -1,11 +1,11 @@
 {
   "name": "BusyGym for Hevy",
   "short_name": "BusyGym",
-  "description": "Calibrated backup exercises and working weights synced straight into your Hevy Pinned Notes and temporary outage routines.",
+  "description": "Backup exercises and working weights synced straight into your Hevy Pinned Notes and temporary outage routines.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#1D82F5",
+  "background_color": "#09090B",
+  "theme_color": "#0A84FF",
   "icons": [
     {
       "src": "/icon-192.png",
