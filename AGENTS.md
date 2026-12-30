@@ -14,6 +14,6 @@
 
 ## Boundaries
 
-- **Always:** Run relevant lint, typecheck, and build/test commands before finishing. Use Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs`).
-- **Never:** Commit secrets or `.env` files, edit `frontend/dist/`, or rewrite `frontend/bun.lock` when falling back to `npm`.
+- **Always:** Run relevant lint, typecheck, and build/test commands before finishing. Use Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs`). Releases deploy via `v*` git tags (automated Cloud Run deploy + `busygym-migrate`).
+- **Never:** Commit automatically without explicit user review, commit secrets or `.env` files, edit `frontend/dist/`, or rewrite `frontend/bun.lock` when falling back to `npm`.
 - **Frontend work:** Follow `frontend/AGENTS.md` for all UI, layout, and styling changes.
