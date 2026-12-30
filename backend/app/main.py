@@ -33,7 +33,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="BusyGym for Hevy", version="0.2.6", lifespan=lifespan)
+    app = FastAPI(title="BusyGym for Hevy", version="0.2.7", lifespan=lifespan)
     app.add_middleware(SecurityMiddleware)
 
     if not settings.is_production:
