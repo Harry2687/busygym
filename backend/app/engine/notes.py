@@ -35,9 +35,14 @@ def format_weight_token(swap: CalibratedSwap) -> str:
 
 def _note_confidence_tag(swap: CalibratedSwap) -> str:
     """Return a time-invariant confidence tag for Hevy pinned notes."""
-    if swap.tier == "direct" and swap.display_weight is not None:
-        return "logged"
-    return swap.confidence_label
+    base = (
+        "logged"
+        if (swap.tier == "direct" and swap.display_weight is not None)
+        else swap.confidence_label
+    )
+    if swap.capped_at_max:
+        return f"{base}, DB max"
+    return base
 
 
 def format_swap_block(swaps: list[CalibratedSwap]) -> str:

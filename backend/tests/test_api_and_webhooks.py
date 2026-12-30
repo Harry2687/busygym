@@ -140,6 +140,40 @@ def test_demo_end_to_end_flow_and_webhook_endpoint():
         dash_temp = client.get("/api/dashboard").json()
         assert len(dash_temp["routines"]) == before_count
         assert len(dash_temp["active_snapshots"]) == 1
+        assert len(dash_temp["active_snapshots"][0]["original_exercises_summary"]) >= 3
+        assert dash_temp["webhook_status"]["enabled"] is True
+        assert dash_temp["webhook_status"]["processed_count"] >= 1
+        assert dash_temp["webhook_status"]["last_event"] is not None
+
+        # Gym equipment profile persists via PATCH /api/settings and applies DB max cap
+        patch_res = client.patch(
+            "/api/settings",
+            json={
+                "gym_profile": {
+                    "max_dumbbell_kg": 24.0,
+                    "dumbbell_step": 2.0,
+                    "barbell_step": 1.25,
+                    "machine_step": 2.5,
+                    "step_unit": "kg",
+                }
+            },
+        )
+        assert patch_res.status_code == 200
+        me_after_profile = client.get("/api/me").json()
+        assert me_after_profile["user"]["gym_profile"]["max_dumbbell_kg"] == 24.0
+        assert me_after_profile["user"]["gym_profile"]["barbell_step"] == 1.25
+
+        dash_capped = client.get("/api/dashboard").json()
+        push_capped = next(
+            r for r in dash_capped["routines"] if r["routine_id"] == "demo_routine_push"
+        )
+        bench_capped = next(
+            e for e in push_capped["exercises"] if e["exercise_template_id"] == "tpl_bench_bb"
+        )
+        all_bench_opts = bench_capped["swaps"] + bench_capped["alternatives"]
+        db_opt = next(s for s in all_bench_opts if s["backup_template_id"] == "tpl_bench_db")
+        assert db_opt["capped_at_max"] is True
+        assert db_opt["display_weight"] == 48.0
 
         # Applying a second temp swap preserves the true original title/snapshot
         temp2 = client.post(

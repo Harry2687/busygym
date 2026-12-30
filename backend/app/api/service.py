@@ -3,7 +3,7 @@ import uuid
 from dataclasses import asdict
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.db.models import (
     DEFAULT_EQUIPMENT,
@@ -14,11 +14,14 @@ from app.db.models import (
     SwapOverride,
     User,
     UserRoutine,
+    WebhookEventLog,
     utcnow,
 )
 from app.engine.calibration import (
+    KG_TO_LBS,
     CalibratedSwap,
     ExercisePerformance,
+    GymEquipmentProfile,
     build_performance_map,
     calibrate_swap,
     extract_routine_rep_target,
@@ -52,6 +55,45 @@ def get_user_equipment(user: User) -> list[str]:
     except json.JSONDecodeError:
         pass
     return list(DEFAULT_EQUIPMENT)
+
+
+def _positive_float(val: Any) -> float | None:
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+    except TypeError, ValueError:
+        return None
+    return round(f, 2) if f > 0 else None
+
+
+def get_user_gym_profile(user: User) -> GymEquipmentProfile:
+    try:
+        raw = json.loads(user.gym_profile_json or "{}")
+        if not isinstance(raw, dict):
+            raw = {}
+    except json.JSONDecodeError:
+        raw = {}
+    step_unit = str(raw.get("step_unit") or user.weight_unit)
+    if step_unit not in {"kg", "lbs"}:
+        step_unit = user.weight_unit
+    return GymEquipmentProfile(
+        max_dumbbell_kg=_positive_float(raw.get("max_dumbbell_kg")),
+        dumbbell_step=_positive_float(raw.get("dumbbell_step")),
+        barbell_step=_positive_float(raw.get("barbell_step")),
+        machine_step=_positive_float(raw.get("machine_step")),
+        step_unit=step_unit,
+    )
+
+
+def serialize_gym_profile(profile: GymEquipmentProfile) -> dict[str, Any]:
+    return {
+        "max_dumbbell_kg": profile.max_dumbbell_kg,
+        "dumbbell_step": profile.dumbbell_step,
+        "barbell_step": profile.barbell_step,
+        "machine_step": profile.machine_step,
+        "step_unit": profile.step_unit,
+    }
 
 
 def load_user_catalog(session: Session, user_id: str) -> list[ExerciseInfo]:
@@ -121,6 +163,7 @@ def serialize_swap(swap: CalibratedSwap) -> dict[str, Any]:
         "score": round(swap.score, 1),
         "reasons": list(swap.reasons),
         "is_pinned": swap.is_pinned,
+        "capped_at_max": swap.capped_at_max,
     }
 
 
@@ -131,6 +174,7 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
     perf_map = load_user_performance(session, user.id)
     overrides_map = load_overrides_map(session, user.id)
     available_eq = set(get_user_equipment(user))
+    gym_profile = get_user_gym_profile(user)
     logged_ids = set(perf_map.keys())
 
     notes_rows = session.exec(
@@ -217,9 +261,12 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
                         custom_weight_kg=custom_ov.get("custom_weight_kg"),
                         custom_rep_range=custom_ov.get("custom_rep_range"),
                         is_pinned=cand.template_id in pinned_set,
+                        gym_profile=gym_profile,
                     )
                 )
 
+            # Demote dumbbell swaps that exceed the user's max dumbbell ceiling unless pinned.
+            calibrated_all.sort(key=lambda s: s.capped_at_max and not s.is_pinned)
             active_swaps = calibrated_all[: user.max_swaps_per_exercise]
             alternatives = calibrated_all[user.max_swaps_per_exercise :]
 
@@ -283,17 +330,55 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
     snapshots = session.exec(
         select(RoutineSnapshot).where(RoutineSnapshot.user_id == user.id)
     ).all()
-    active_snapshots = [
-        {
-            "routine_id": snap.routine_id,
-            "original_title": snap.original_title,
-            "applied_title": snap.applied_title,
-            "blocked_equipment": json.loads(snap.blocked_equipment_json or "[]"),
-            "auto_restore_on_workout": snap.auto_restore_on_workout,
-            "created_at": snap.created_at.isoformat(),
-        }
-        for snap in snapshots
-    ]
+    active_snapshots = []
+    for snap in snapshots:
+        orig_exs = json.loads(snap.original_exercises_json or "[]")
+        summary_lines: list[str] = []
+        for ex in orig_exs:
+            ex_tid = str(ex.get("exercise_template_id") or "")
+            ex_title = (
+                catalog_by_id[ex_tid].title
+                if ex_tid in catalog_by_id
+                else str(ex.get("title") or "Exercise")
+            )
+            work_sets = [
+                s for s in (ex.get("sets") or []) if str(s.get("type") or "normal") != "warmup"
+            ]
+            _, _, rep_lbl = extract_routine_rep_target(ex)
+            sample_w = next(
+                (s.get("weight_kg") for s in work_sets if s.get("weight_kg") is not None),
+                None,
+            )
+            if sample_w is not None:
+                disp_w = round(
+                    float(sample_w) * KG_TO_LBS if user.weight_unit == "lbs" else float(sample_w),
+                    1,
+                )
+                summary_lines.append(
+                    f"{ex_title}: {len(work_sets) or 1}x{rep_lbl} @ {disp_w:g} {user.weight_unit}"
+                )
+            else:
+                summary_lines.append(f"{ex_title}: {len(work_sets) or 1}x{rep_lbl}")
+        active_snapshots.append(
+            {
+                "routine_id": snap.routine_id,
+                "original_title": snap.original_title,
+                "applied_title": snap.applied_title,
+                "blocked_equipment": json.loads(snap.blocked_equipment_json or "[]"),
+                "auto_restore_on_workout": snap.auto_restore_on_workout,
+                "created_at": snap.created_at.isoformat(),
+                "original_exercises_summary": summary_lines,
+            }
+        )
+
+    webhook_logs = session.exec(
+        select(WebhookEventLog)
+        .where(WebhookEventLog.user_id == user.id)
+        .order_by(col(WebhookEventLog.received_at).desc())
+        .limit(20)
+    ).all()
+    last_wh = webhook_logs[0] if webhook_logs else None
+    processed_wh_count = sum(1 for log in webhook_logs if log.status == "processed")
 
     return {
         "routines": routines_out,
@@ -302,6 +387,22 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
         "active_snapshots": active_snapshots,
         "routine_limit_reached": (not user.is_pro) and len(routines_out) >= FREE_TIER_ROUTINE_LIMIT,
         "free_routine_limit": FREE_TIER_ROUTINE_LIMIT,
+        "webhook_status": {
+            "enabled": user.auto_sync_webhook,
+            "processed_count": processed_wh_count,
+            "last_event": (
+                {
+                    "id": last_wh.id,
+                    "workout_id": last_wh.workout_id,
+                    "event_type": last_wh.event_type,
+                    "status": last_wh.status,
+                    "detail": last_wh.detail,
+                    "received_at": last_wh.received_at.isoformat(),
+                }
+                if last_wh
+                else None
+            ),
+        },
         "stats": {
             "routine_count": len(routines_out),
             "tracked_exercises": len(perf_map),
@@ -504,6 +605,7 @@ def lookup_exercise_swaps(
 
     perf_map = load_user_performance(session, user.id)
     overrides_map = load_overrides_map(session, user.id)
+    gym_profile = get_user_gym_profile(user)
     logged_ids = set(perf_map.keys())
     excluded_eq = {normalize_equipment(e) for e in (exclude_equipment or [])}
     available_eq = set(get_user_equipment(user)) - excluded_eq
@@ -541,9 +643,11 @@ def lookup_exercise_swaps(
             custom_weight_kg=custom_map.get(cand.template_id, {}).get("custom_weight_kg"),
             custom_rep_range=custom_map.get(cand.template_id, {}).get("custom_rep_range"),
             is_pinned=cand.template_id in pinned_set,
+            gym_profile=gym_profile,
         )
         for cand, sc, reasons in ranked
     ]
+    swaps.sort(key=lambda s: s.capped_at_max and not s.is_pinned)
 
     primary_perf = perf_map.get(template_id)
     return {
@@ -605,6 +709,7 @@ def preview_equipment_fork(
     perf_map = load_user_performance(session, user.id)
     overrides = load_overrides_map(session, user.id)
     user_eq = set(get_user_equipment(user))
+    gym_profile = get_user_gym_profile(user)
 
     title, items, hevy_payload = build_forked_routine(
         routine_title=base_title,
@@ -619,6 +724,7 @@ def preview_equipment_fork(
         swapped_template_ids=set(swapped_template_ids or []),
         kept_template_ids=set(kept_template_ids or []),
         backup_selections=backup_selections or {},
+        gym_profile=gym_profile,
     )
     return {
         "title": title,

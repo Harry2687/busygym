@@ -30,6 +30,7 @@ class User(SQLModel, table=True):
     is_pro: bool = Field(default=False)
     auto_sync_webhook: bool = Field(default=False)
     available_equipment_json: str = Field(default="[]")
+    gym_profile_json: str = Field(default="{}")
     max_swaps_per_exercise: int = Field(default=2)
     last_synced_at: datetime | None = Field(default=None)
     last_events_since: str | None = Field(default=None)

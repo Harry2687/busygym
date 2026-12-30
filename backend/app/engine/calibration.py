@@ -114,6 +114,15 @@ GENERIC_EQUIPMENT_RATIOS: dict[tuple[str, str], float] = {
 
 
 @dataclass(frozen=True)
+class GymEquipmentProfile:
+    max_dumbbell_kg: float | None = None
+    dumbbell_step: float | None = None
+    barbell_step: float | None = None
+    machine_step: float | None = None
+    step_unit: str = "kg"
+
+
+@dataclass(frozen=True)
 class ExercisePerformance:
     template_id: str
     weighted_e1rm_kg: float
@@ -137,6 +146,7 @@ class CalibratedSwap:
     score: float
     reasons: tuple[str, ...]
     is_pinned: bool = False
+    capped_at_max: bool = False
 
 
 def epley_e1rm(weight_kg: float, reps: int) -> float:
@@ -153,39 +163,126 @@ def project_weight_from_e1rm(e1rm_kg: float, target_reps: float) -> float:
     return e1rm_kg / (1.0 + reps / 30.0)
 
 
+def _resolve_step(
+    raw_display: float,
+    unit: str,
+    equipment: str,
+    *,
+    is_bilateral_pair: bool = False,
+    gym_profile: GymEquipmentProfile | None = None,
+) -> float:
+    eq = equipment.lower()
+    if gym_profile and gym_profile.step_unit == unit:
+        if eq == "dumbbell" and gym_profile.dumbbell_step and gym_profile.dumbbell_step > 0:
+            return gym_profile.dumbbell_step * (2.0 if is_bilateral_pair else 1.0)
+        if (
+            eq in {"barbell", "plates"}
+            and gym_profile.barbell_step
+            and gym_profile.barbell_step > 0
+        ):
+            return gym_profile.barbell_step
+        if eq in {"machine", "cable"} and gym_profile.machine_step and gym_profile.machine_step > 0:
+            return gym_profile.machine_step
+
+    if unit == "lbs":
+        if eq == "dumbbell" and is_bilateral_pair:
+            return 10.0 if raw_display >= 50 else 5.0
+        if eq == "dumbbell" and raw_display < 25:
+            return 2.5
+        if eq in {"barbell", "machine", "cable", "dumbbell", "kettlebell", "plates"}:
+            return 5.0
+        return 2.5
+
+    if eq == "kettlebell":
+        return 4.0
+    if eq == "dumbbell":
+        # Round bilateral dumbbell combined totals to multiples of 4 kg (2 kg per dumbbell).
+        return 4.0 if is_bilateral_pair else 2.0
+    if eq in {"machine", "cable"} and raw_display >= 40:
+        return 5.0
+    return 2.5
+
+
 def round_to_equipment_increment(
     weight_kg: float,
     unit: str,
     equipment: str,
     *,
     is_bilateral_pair: bool = False,
+    gym_profile: GymEquipmentProfile | None = None,
+    floor_cap: bool = False,
 ) -> tuple[float, float]:
     """Round weight to realistic gym increments in user's unit and return (display, kg)."""
-    eq = equipment.lower()
+    raw = weight_kg * KG_TO_LBS if unit == "lbs" else weight_kg
+    step = _resolve_step(
+        raw,
+        unit,
+        equipment,
+        is_bilateral_pair=is_bilateral_pair,
+        gym_profile=gym_profile,
+    )
+    snapped = math.floor((raw + 1e-6) / step) * step if floor_cap else round(raw / step) * step
+    rounded = max(step, snapped)
     if unit == "lbs":
-        raw = weight_kg * KG_TO_LBS
-        if eq == "dumbbell" and is_bilateral_pair:
-            step = 10.0 if raw >= 50 else 5.0
-        elif eq == "dumbbell" and raw < 25:
-            step = 2.5
-        elif eq in {"barbell", "machine", "cable", "dumbbell", "kettlebell", "plates"}:
-            step = 5.0
-        else:
-            step = 2.5
-        rounded = max(step, round(raw / step) * step)
-        return round(rounded, 1), round(rounded / KG_TO_LBS, 2)
+        return round(rounded, 2), round(rounded / KG_TO_LBS, 2)
+    return round(rounded, 2), round(rounded, 2)
 
-    if eq == "kettlebell":
-        step = 4.0
-    elif eq == "dumbbell":
-        # Round bilateral dumbbell combined totals to multiples of 4 kg (2 kg per dumbbell).
-        step = 4.0 if is_bilateral_pair else 2.0
-    elif eq in {"machine", "cable"} and weight_kg >= 40:
-        step = 5.0
-    else:
-        step = 2.5
-    rounded = max(step, round(weight_kg / step) * step)
-    return round(rounded, 1), round(rounded, 2)
+
+def _apply_dumbbell_max_cap(
+    *,
+    disp: float,
+    kg: float,
+    e1rm_kg: float,
+    target_reps_lo: int,
+    target_reps_hi: int,
+    rep_range_label: str,
+    unit: str,
+    per_hand: bool,
+    gym_profile: GymEquipmentProfile | None,
+) -> tuple[float, float, str, bool, str]:
+    """Cap dumbbell swaps at the user's heaviest dumbbell and adjust reps to match effort."""
+    if not gym_profile or not gym_profile.max_dumbbell_kg or gym_profile.max_dumbbell_kg <= 0:
+        return disp, kg, rep_range_label, False, ""
+
+    max_total_kg = gym_profile.max_dumbbell_kg * (2.0 if per_hand else 1.0)
+    if kg <= max_total_kg + 1e-6:
+        return disp, kg, rep_range_label, False, ""
+
+    capped_disp, capped_kg = round_to_equipment_increment(
+        max_total_kg,
+        unit,
+        "dumbbell",
+        is_bilateral_pair=per_hand,
+        gym_profile=gym_profile,
+        floor_cap=True,
+    )
+    # Never exceed the exact configured ceiling even if minimum step is larger.
+    if capped_kg > max_total_kg + 1e-6:
+        capped_kg = round(max_total_kg, 2)
+        capped_disp = round(
+            max_total_kg * KG_TO_LBS if unit == "lbs" else max_total_kg,
+            1,
+        )
+
+    adjusted_reps = rep_range_label
+    if capped_kg > 0 and e1rm_kg > capped_kg:
+        est_reps = round(30.0 * (e1rm_kg / capped_kg - 1.0))
+        if est_reps >= 20:
+            adjusted_reps = "15-20+"
+        else:
+            hi = max(target_reps_hi + 1, min(20, est_reps))
+            lo = max(target_reps_lo + 1, hi - 2) if target_reps_lo < target_reps_hi else hi
+            adjusted_reps = str(hi) if lo >= hi else f"{lo}-{hi}"
+
+    max_hand_disp = round(
+        gym_profile.max_dumbbell_kg * KG_TO_LBS if unit == "lbs" else gym_profile.max_dumbbell_kg,
+        1,
+    )
+    note = (
+        f" Capped at your gym's {max_hand_disp:g} {unit}/hand dumbbell max; "
+        "reps increased to match effort."
+    )
+    return capped_disp, capped_kg, adjusted_reps, True, note
 
 
 def format_days_ago(days: int) -> str:
@@ -385,6 +482,7 @@ def calibrate_swap(
     custom_weight_kg: float | None = None,
     custom_rep_range: str | None = None,
     is_pinned: bool = False,
+    gym_profile: GymEquipmentProfile | None = None,
 ) -> CalibratedSwap:
     """Calculate personalized working weight for a backup exercise with clear confidence tier."""
     final_rep_label = custom_rep_range or rep_range_label
@@ -439,8 +537,27 @@ def calibrate_swap(
     if direct_perf and direct_perf.days_ago <= DIRECT_HISTORY_MAX_DAYS:
         projected_kg = project_weight_from_e1rm(direct_perf.weighted_e1rm_kg, mid_reps)
         disp, kg = round_to_equipment_increment(
-            projected_kg, unit, backup_eq, is_bilateral_pair=per_hand
+            projected_kg,
+            unit,
+            backup_eq,
+            is_bilateral_pair=per_hand,
+            gym_profile=gym_profile,
         )
+        capped = False
+        cap_note = ""
+        tier_rep_label = final_rep_label
+        if backup_eq == "dumbbell" and not custom_rep_range:
+            disp, kg, tier_rep_label, capped, cap_note = _apply_dumbbell_max_cap(
+                disp=disp,
+                kg=kg,
+                e1rm_kg=direct_perf.weighted_e1rm_kg,
+                target_reps_lo=target_reps_lo,
+                target_reps_hi=target_reps_hi,
+                rep_range_label=final_rep_label,
+                unit=unit,
+                per_hand=per_hand,
+                gym_profile=gym_profile,
+            )
         when = format_days_ago(direct_perf.days_ago)
         last_disp = round(direct_perf.last_weight_kg * (KG_TO_LBS if unit == "lbs" else 1.0), 1)
         return CalibratedSwap(
@@ -450,15 +567,16 @@ def calibrate_swap(
             display_weight=disp,
             unit=unit,
             per_hand=per_hand,
-            rep_range_label=final_rep_label,
+            rep_range_label=tier_rep_label,
             confidence_label=f"logged {when}",
             explanation=(
                 f"Calibrated from {direct_perf.session_count} logged session(s) "
-                f"(last: {last_disp:g} {unit} x {direct_perf.last_reps}, {when})."
+                f"(last: {last_disp:g} {unit} x {direct_perf.last_reps}, {when}).{cap_note}"
             ),
             score=score,
             reasons=tuple(reasons),
             is_pinned=is_pinned,
+            capped_at_max=capped,
         )
 
     # Tier 2: Biomechanical transfer from primary lift or another logged same-pattern lift.
@@ -486,8 +604,27 @@ def calibrate_swap(
         if math.isnan(projected_kg) or projected_kg <= 0:
             continue
         disp, kg = round_to_equipment_increment(
-            projected_kg, unit, backup_eq, is_bilateral_pair=per_hand
+            projected_kg,
+            unit,
+            backup_eq,
+            is_bilateral_pair=per_hand,
+            gym_profile=gym_profile,
         )
+        capped = False
+        cap_note = ""
+        tier_rep_label = final_rep_label
+        if backup_eq == "dumbbell" and not custom_rep_range:
+            disp, kg, tier_rep_label, capped, cap_note = _apply_dumbbell_max_cap(
+                disp=disp,
+                kg=kg,
+                e1rm_kg=est_e1rm_kg,
+                target_reps_lo=target_reps_lo,
+                target_reps_hi=target_reps_hi,
+                rep_range_label=final_rep_label,
+                unit=unit,
+                per_hand=per_hand,
+                gym_profile=gym_profile,
+            )
         src_disp = round(src_perf.last_weight_kg * (KG_TO_LBS if unit == "lbs" else 1.0), 1)
         return CalibratedSwap(
             backup=backup,
@@ -496,15 +633,16 @@ def calibrate_swap(
             display_weight=disp,
             unit=unit,
             per_hand=per_hand,
-            rep_range_label=final_rep_label,
+            rep_range_label=tier_rep_label,
             confidence_label="est.",
             explanation=(
                 f"Estimated from {src_info.title} ({src_disp:g} {unit} x {src_perf.last_reps}) "
-                f"using a {ratio:.2f}x transfer ratio with a familiarity buffer."
+                f"using a {ratio:.2f}x transfer ratio with a familiarity buffer.{cap_note}"
             ),
             score=score,
             reasons=tuple(reasons),
             is_pinned=is_pinned,
+            capped_at_max=capped,
         )
 
     # Tier 3: Uncalibrated movement match.

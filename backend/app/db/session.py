@@ -42,6 +42,12 @@ def init_db() -> None:
                         "ALTER TABLE user ADD COLUMN weight_unit_locked BOOLEAN NOT NULL DEFAULT 0"
                     )
                 )
+            if cols and "gym_profile_json" not in cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE user ADD COLUMN gym_profile_json VARCHAR NOT NULL DEFAULT '{}'"
+                    )
+                )
 
 
 def get_session() -> Generator[Session, None, None]:

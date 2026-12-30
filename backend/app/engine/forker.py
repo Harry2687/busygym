@@ -4,6 +4,7 @@ from typing import Any
 from app.engine.calibration import (
     CalibratedSwap,
     ExercisePerformance,
+    GymEquipmentProfile,
     calibrate_swap,
     extract_routine_rep_target,
     round_to_equipment_increment,
@@ -70,6 +71,7 @@ def build_forked_routine(
     swapped_template_ids: set[str] | None = None,
     kept_template_ids: set[str] | None = None,
     backup_selections: dict[str, str] | None = None,
+    gym_profile: GymEquipmentProfile | None = None,
 ) -> tuple[str, list[ForkedExerciseItem], dict[str, Any]]:
     """Replace blocked or manually toggled exercises and return preview plus Hevy payload."""
     catalog_by_id = {c.template_id: c for c in catalog}
@@ -221,9 +223,11 @@ def build_forked_routine(
                     custom_weight_kg=custom_ov.get("custom_weight_kg"),
                     custom_rep_range=custom_ov.get("custom_rep_range"),
                     is_pinned=cand.template_id in pinned_set,
+                    gym_profile=gym_profile,
                 )
             )
 
+        calibrated_options.sort(key=lambda opt: opt.capped_at_max and not opt.is_pinned)
         desired_backup_id = chosen_backups.get(tid)
         calibrated = next(
             (opt for opt in calibrated_options if opt.backup.template_id == desired_backup_id),
@@ -245,6 +249,7 @@ def build_forked_routine(
             unit=unit,
             equipment=final_eq,
             is_bilateral_pair=calibrated.per_hand,
+            gym_profile=gym_profile,
         )
         swap_note = f"BusyGym swap for {info.title} ({calibrated.confidence_label})"
         items.append(
@@ -305,6 +310,7 @@ def _sanitize_sets_for_hevy(
     unit: str = "kg",
     equipment: str = "barbell",
     is_bilateral_pair: bool = False,
+    gym_profile: GymEquipmentProfile | None = None,
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for s in orig_sets:
@@ -317,6 +323,7 @@ def _sanitize_sets_for_hevy(
                     unit,
                     equipment,
                     is_bilateral_pair=is_bilateral_pair,
+                    gym_profile=gym_profile,
                 )
             else:
                 weight_kg = fallback_weight_kg

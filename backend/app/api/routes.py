@@ -11,11 +11,13 @@ from app.api.service import (
     clean_all_busygym_notes,
     compute_dashboard_state,
     get_user_equipment,
+    get_user_gym_profile,
     list_lookup_catalog,
     lookup_exercise_swaps,
     preview_equipment_fork,
     push_forked_routine,
     restore_temporary_swap,
+    serialize_gym_profile,
 )
 from app.config import Settings, get_settings
 from app.db.models import (
@@ -69,11 +71,20 @@ class RestoreRequest(BaseModel):
     routine_id: str
 
 
+class GymProfileUpdate(BaseModel):
+    max_dumbbell_kg: float | None = Field(default=None, gt=0, le=200)
+    dumbbell_step: float | None = Field(default=None, gt=0, le=25)
+    barbell_step: float | None = Field(default=None, gt=0, le=25)
+    machine_step: float | None = Field(default=None, gt=0, le=25)
+    step_unit: str | None = None
+
+
 class SettingsUpdateRequest(BaseModel):
     weight_unit: str | None = None
     available_equipment: list[str] | None = None
     max_swaps_per_exercise: int | None = Field(default=None, ge=1, le=3)
     auto_sync_webhook: bool | None = None
+    gym_profile: GymProfileUpdate | None = None
 
 
 class DeleteAccountRequest(BaseModel):
@@ -103,6 +114,7 @@ def _serialize_me(user: User | None, settings: Settings) -> dict:
             "is_pro": user.is_pro,
             "auto_sync_webhook": user.auto_sync_webhook,
             "available_equipment": get_user_equipment(user),
+            "gym_profile": serialize_gym_profile(get_user_gym_profile(user)),
             "max_swaps_per_exercise": user.max_swaps_per_exercise,
             "last_synced_at": user.last_synced_at.isoformat() if user.last_synced_at else None,
             "is_demo": user.is_demo,
@@ -393,6 +405,19 @@ def update_settings(
         user.max_swaps_per_exercise = body.max_swaps_per_exercise
     if body.auto_sync_webhook is not None:
         user.auto_sync_webhook = body.auto_sync_webhook
+    if body.gym_profile is not None:
+        step_unit = body.gym_profile.step_unit or user.weight_unit
+        if step_unit not in {"kg", "lbs"}:
+            step_unit = user.weight_unit
+        user.gym_profile_json = json.dumps(
+            {
+                "max_dumbbell_kg": body.gym_profile.max_dumbbell_kg,
+                "dumbbell_step": body.gym_profile.dumbbell_step,
+                "barbell_step": body.gym_profile.barbell_step,
+                "machine_step": body.gym_profile.machine_step,
+                "step_unit": step_unit,
+            }
+        )
     user.updated_at = utcnow()
     session.add(user)
     session.commit()

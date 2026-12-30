@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from app.engine.calibration import (
+    GymEquipmentProfile,
     build_performance_map,
     calibrate_swap,
     round_to_equipment_increment,
@@ -703,3 +704,63 @@ def test_forker_preserves_unknown_custom_exercises_and_duration_sets():
     assert items[1].final_template_id == "custom_unindexed_id"
     assert payload["exercises"][1]["sets"][0]["duration_seconds"] == 45
     assert payload["exercises"][1]["sets"][0]["distance_meters"] == 30
+
+
+def test_gym_equipment_profile_custom_increments_and_dumbbell_cap():
+    profile = GymEquipmentProfile(
+        max_dumbbell_kg=24.0,
+        dumbbell_step=1.0,
+        barbell_step=1.25,
+        machine_step=2.5,
+        step_unit="kg",
+    )
+
+    # Custom increments: 1 kg/hand bilateral DB rounds to 2 kg total, 1.25 kg barbell, 2.5 kg stack.
+    disp_db, _ = round_to_equipment_increment(
+        33.4, "kg", "dumbbell", is_bilateral_pair=True, gym_profile=profile
+    )
+    assert disp_db == 34.0
+    disp_bb, _ = round_to_equipment_increment(81.1, "kg", "barbell", gym_profile=profile)
+    assert disp_bb == 81.25
+    disp_mach, _ = round_to_equipment_increment(62.8, "kg", "machine", gym_profile=profile)
+    assert disp_mach == 62.5
+
+    # Dumbbell bench normally projects to ~64 kg (32/ea) for 8 reps, exceeding 24 kg/hand max (48 kg).
+    catalog = _sample_catalog()
+    by_id = {c.template_id: c for c in catalog}
+    now = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
+    perf = build_performance_map(
+        [
+            {
+                "workout_id": "w1",
+                "start_time": now - timedelta(days=3),
+                "exercises": [
+                    {
+                        "exercise_template_id": "db_bench",
+                        "sets": [{"type": "normal", "weight_kg": 64.0, "reps": 8}],
+                    }
+                ],
+            }
+        ],
+        now=now,
+    )
+    capped_swap = calibrate_swap(
+        by_id["bb_bench"],
+        by_id["db_bench"],
+        perf_map=perf,
+        catalog_by_id=by_id,
+        target_reps_lo=8,
+        target_reps_hi=8,
+        rep_range_label="8",
+        unit="kg",
+        score=90.0,
+        reasons=["Same pattern"],
+        gym_profile=profile,
+    )
+    assert capped_swap.capped_at_max is True
+    assert capped_swap.display_weight == 48.0
+    assert capped_swap.rep_range_label != "8"
+    assert "24 kg/hand" in capped_swap.explanation
+
+    block = format_swap_block([capped_swap])
+    assert "(logged, DB max)" in block
