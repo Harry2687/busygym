@@ -140,7 +140,7 @@ def build_forked_routine(
                     rest_seconds=rest_seconds,
                     sets=cleaned_sets,
                     calibrated_swap=None,
-                    note="Equipment available — kept original movement.",
+                    note="Equipment available; kept original movement.",
                 )
             )
             hevy_exercises.append(

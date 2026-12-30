@@ -570,7 +570,7 @@ def calibrate_swap(
             rep_range_label=tier_rep_label,
             confidence_label=f"logged {when}",
             explanation=(
-                f"Calibrated from {direct_perf.session_count} logged session(s) "
+                f"Based on {direct_perf.session_count} logged session(s) "
                 f"(last: {last_disp:g} {unit} x {direct_perf.last_reps}, {when}).{cap_note}"
             ),
             score=score,

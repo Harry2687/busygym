@@ -588,7 +588,7 @@ def seed_demo_user(session: Session, user_id: str | None = None) -> User:
             workout_id="demo_w5",
             event_type="workout.created",
             status="processed",
-            detail="Recalibrated 3 exercises after Lower Body A",
+            detail="Updated 3 exercises after Lower Body A",
             received_at=now - timedelta(days=2),
         )
     )
