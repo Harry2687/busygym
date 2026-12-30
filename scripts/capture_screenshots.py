@@ -5,7 +5,9 @@ Run via:
 """
 
 import argparse
+import base64
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -106,14 +108,31 @@ def capture_variant(
     page.screenshot(path=str(out_dir / f"05_landing_{label}.png"))
 
     page.get_by_role("button", name="Try Demo").first.click()
-    page.wait_for_selector("text=Swap Notes", timeout=15000)
-    page.wait_for_timeout(600)
+    page.wait_for_selector("text=Demo Walkthrough", timeout=15000)
+    page.get_by_role("button", name="Dismiss walkthrough").click()
+    page.wait_for_timeout(400)
     page.screenshot(path=str(out_dir / f"01_swap_notes_{label}.png"))
 
     if is_mobile:
-        page.get_by_role("button", name="Review & Sync").click()
+        page.get_by_role("button", name="Share / Export Cheat Sheet").click()
     else:
-        page.locator("button:has-text('Sync')").filter(has_text="Note").first.click()
+        page.get_by_role("button", name="Cheat Sheet", exact=True).click()
+    page.locator('[role="dialog"] canvas').wait_for(state="visible", timeout=10000)
+    page.wait_for_timeout(500)
+    page.screenshot(path=str(out_dir / f"06_cheat_sheet_{label}.png"))
+    if not is_mobile:
+        data_url: str = page.locator('[role="dialog"] canvas').first.evaluate(
+            "c => c.toDataURL('image/png')"
+        )
+        raw_png = base64.b64decode(data_url.split(",", 1)[1])
+        (out_dir / "07_cheat_sheet_card.png").write_bytes(raw_png)
+    page.get_by_role("button", name="Close", exact=True).click()
+    page.wait_for_timeout(300)
+
+    if is_mobile:
+        page.get_by_role("button", name=re.compile(r"^Review & Sync")).click()
+    else:
+        page.get_by_role("button", name=re.compile(r"^Sync \d+ Notes?$")).first.click()
     page.wait_for_selector("text=BusyGym Swaps", timeout=10000)
     page.wait_for_timeout(400)
     page.screenshot(path=str(out_dir / f"02_sync_diff_modal_{label}.png"))
@@ -128,21 +147,34 @@ def capture_variant(
     if is_mobile:
         page.get_by_role("button", name="Adapt", exact=True).click()
     else:
-        page.get_by_role("button", name="Adapt Routine").first.click()
+        page.locator("aside").get_by_role("button", name=re.compile(r"^Adapt Routine")).click()
     page.wait_for_selector("text=Temporary In-Place", timeout=10000)
     page.wait_for_selector("text=swapped", timeout=10000)
     page.wait_for_timeout(500)
 
-    page.evaluate(f"window.scrollTo(0, {395 if is_mobile else 355})")
+    page.evaluate(f"window.scrollTo(0, {285 if is_mobile else 305})")
     page.wait_for_timeout(300)
     page.screenshot(path=str(out_dir / f"03_adapt_routine_{label}.png"))
 
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(200)
+    page.get_by_role("button", name="Temporary In-Place", exact=True).click()
+    page.wait_for_timeout(200)
     page.locator("button:visible:has-text('Apply Temporarily to Routine')").first.click()
     page.wait_for_selector("text=Temporary swap active", timeout=10000)
     page.evaluate("window.scrollTo(0, 0)")
     # Wait for transient toast to auto-dismiss so header and restore banner stay unobstructed.
     page.wait_for_timeout(4200)
     page.screenshot(path=str(out_dir / f"04_adapt_restore_{label}.png"))
+
+    if is_mobile:
+        page.get_by_role("button", name="Settings", exact=True).click()
+    else:
+        page.locator("aside").get_by_role("button", name=re.compile(r"^Settings")).click()
+    page.wait_for_selector("text=Gym Weight Limits", timeout=10000)
+    page.evaluate(f"window.scrollTo(0, {380 if is_mobile else 300})")
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(out_dir / f"08_gym_profile_{label}.png"))
 
     context.close()
 
