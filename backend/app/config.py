@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     session_secret: str = "dev-insecure-session-secret"
     token_encryption_key: str = ""
     app_env: str = "development"
+    app_version: str = "dev"
     frontend_url: str = "http://localhost:5173"
     backend_url: str = "http://localhost:8000"
     database_url: str = f"sqlite:///{REPO_ROOT / 'busygym.db'}"

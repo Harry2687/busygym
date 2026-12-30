@@ -81,8 +81,8 @@ class DeleteAccountRequest(BaseModel):
 
 
 @router.get("/health")
-def health():
-    return {"status": "ok"}
+def health(settings: Settings = Depends(get_settings)):
+    return {"status": "ok", "version": settings.app_version}
 
 
 def _serialize_me(user: User | None, settings: Settings) -> dict:

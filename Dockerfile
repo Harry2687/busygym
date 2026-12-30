@@ -24,7 +24,10 @@ RUN /app/backend/.venv/bin/python -m compileall -q /app/backend/app \
 
 USER 1000:1000
 
+ARG APP_VERSION=dev
+
 ENV APP_ENV=production \
+    APP_VERSION=${APP_VERSION} \
     DATABASE_URL=sqlite:////data/busygym.db \
     PYTHONPATH=/app/backend \
     PYTHONDONTWRITEBYTECODE=1
