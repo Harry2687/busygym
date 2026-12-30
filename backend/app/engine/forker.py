@@ -104,9 +104,21 @@ def build_forked_routine(
 
     for ex, should_swap in zip(routine_exercises, swap_flags, strict=True):
         tid = str(ex.get("exercise_template_id") or "")
+        if not tid:
+            continue
         info = catalog_by_id.get(tid)
         if not info:
-            continue
+            # Preserve exercises missing from the cached catalog (e.g., new custom lifts) as-is.
+            info = ExerciseInfo(
+                template_id=tid,
+                title=str(ex.get("title") or "Custom Exercise"),
+                exercise_type="weight_reps",
+                primary_muscle="other",
+                secondary_muscles=(),
+                equipment="other",
+                is_custom=True,
+            )
+            should_swap = False
 
         orig_eq = infer_effective_equipment(info.title, info.equipment)
         rest_seconds = int(ex.get("rest_seconds") or 90)
@@ -315,6 +327,10 @@ def _sanitize_sets_for_hevy(
         }
         if isinstance(s.get("rep_range"), dict):
             entry["rep_range"] = s["rep_range"]
+        if not override_weight:
+            for extra_key in ("duration_seconds", "distance_meters", "custom_metric"):
+                if s.get(extra_key) is not None:
+                    entry[extra_key] = s[extra_key]
         result.append(entry)
     if not result:
         result.append({"type": "normal", "weight_kg": fallback_weight_kg, "reps": 10})

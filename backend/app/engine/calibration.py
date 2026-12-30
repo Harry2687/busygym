@@ -12,6 +12,10 @@ from app.engine.taxonomy import ExerciseInfo, infer_effective_equipment
 KG_TO_LBS = 2.20462262185
 DIRECT_HISTORY_MAX_DAYS = 180
 DECAY_HALF_LIFE_DAYS = 90.0
+TIMED_EXERCISE_TYPES = frozenset(
+    {"duration", "distance_duration", "floors_duration", "steps_duration"}
+)
+NON_WEIGHTED_EXERCISE_TYPES = TIMED_EXERCISE_TYPES | {"reps_only"}
 
 # Transfer ratios in Hevy's native weight convention (combined total weight for bilateral DB).
 TRANSFER_RATIOS: dict[tuple[str, str, str], float] = {
@@ -244,7 +248,7 @@ def build_performance_map(
                 try:
                     w_val = float(weight)
                     r_val = int(reps)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     continue
                 if w_val <= 0 or r_val <= 0:
                     continue
@@ -358,9 +362,7 @@ def _lookup_transfer_ratio(pattern: str, src: ExerciseInfo, dst: ExerciseInfo) -
     # Adjust when converting between a bilateral pair (combined weight) and a single-arm DB lift.
     src_single_db = src_eq == "dumbbell" and not src.is_per_hand
     dst_single_db = dst_eq == "dumbbell" and not dst.is_per_hand
-    if dst_single_db and not src_single_db and src_eq != "barbell":
-        ratio *= 0.5
-    elif dst_single_db and src_eq == "barbell" and pattern not in {"squat_compound"}:
+    if dst_single_db and not src_single_db and pattern != "squat_compound":
         ratio *= 0.5
     elif src_single_db and not dst_single_db:
         ratio *= 1.8
@@ -391,9 +393,10 @@ def calibrate_swap(
     backup_eq = infer_effective_equipment(backup.title, backup.equipment)
 
     if custom_weight_kg is not None and custom_weight_kg > 0:
-        disp, kg = round_to_equipment_increment(
-            custom_weight_kg, unit, backup_eq, is_bilateral_pair=per_hand
+        disp = (
+            round(custom_weight_kg * KG_TO_LBS, 1) if unit == "lbs" else round(custom_weight_kg, 1)
         )
+        kg = round(custom_weight_kg, 2)
         return CalibratedSwap(
             backup=backup,
             tier="custom",
@@ -409,7 +412,9 @@ def calibrate_swap(
             is_pinned=is_pinned,
         )
 
-    if backup_eq == "none":
+    backup_type = (backup.exercise_type or "").lower()
+    if backup_eq == "none" or backup_type in NON_WEIGHTED_EXERCISE_TYPES:
+        is_timed = backup_type in TIMED_EXERCISE_TYPES
         return CalibratedSwap(
             backup=backup,
             tier="direct" if backup.template_id in perf_map else "uncalibrated",
@@ -418,8 +423,12 @@ def calibrate_swap(
             unit=unit,
             per_hand=False,
             rep_range_label=final_rep_label,
-            confidence_label="bodyweight",
-            explanation="Bodyweight movement; match rep target or RPE.",
+            confidence_label="timed" if is_timed else "bodyweight",
+            explanation=(
+                "Timed movement; match duration or effort."
+                if is_timed
+                else "Bodyweight movement; match rep target or RPE."
+            ),
             score=score,
             reasons=tuple(reasons),
             is_pinned=is_pinned,

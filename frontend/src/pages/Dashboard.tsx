@@ -173,7 +173,7 @@ export function Dashboard({
         primary_template_id: primaryId,
         backup_template_id: backupId,
         action: "custom_weight",
-        custom_weight_kg: Number(kg.toFixed(2)),
+        custom_weight_kg: Number(kg.toFixed(4)),
       });
       setExpandedSwapKey(null);
       await onRefresh();

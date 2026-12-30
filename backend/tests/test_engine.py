@@ -581,3 +581,125 @@ def test_routine_sibling_deduplication_in_ranking_and_forker():
     assert len(final_ids) == len(set(final_ids))
     assert items[2].final_template_id == "bss_db"
     assert items[3].final_template_id == "lying_curl"
+
+
+def test_custom_weight_exact_roundtrip_non_weighted_backups_and_station_diversity():
+    catalog = _sample_catalog()
+    by_id = {c.template_id: c for c in catalog}
+
+    # Explicit custom weights in lbs and kg must not be distorted by equipment increment snapping.
+    lbs_kg = round(55.0 / 2.20462262185, 4)
+    swap_lbs = calibrate_swap(
+        by_id["bb_bench"],
+        by_id["db_bench"],
+        perf_map={},
+        catalog_by_id=by_id,
+        target_reps_lo=8,
+        target_reps_hi=10,
+        rep_range_label="8-10",
+        unit="lbs",
+        score=90.0,
+        reasons=[],
+        custom_weight_kg=lbs_kg,
+    )
+    assert swap_lbs.display_weight == 55.0
+
+    swap_kg = calibrate_swap(
+        by_id["bb_bench"],
+        by_id["db_bench"],
+        perf_map={},
+        catalog_by_id=by_id,
+        target_reps_lo=8,
+        target_reps_hi=10,
+        rep_range_label="8-10",
+        unit="kg",
+        score=90.0,
+        reasons=[],
+        custom_weight_kg=30.0,
+    )
+    assert swap_kg.display_weight == 30.0
+
+    # reps_only exercises with equipment='machine' (like Glute Ham Raise) must not get bogus loads.
+    lying_curl = ExerciseInfo(
+        "lying_curl", "Lying Leg Curl (Machine)", "weight_reps", "hamstrings", (), "machine"
+    )
+    ghr = ExerciseInfo("ghr", "Glute Ham Raise", "reps_only", "hamstrings", ("glutes",), "machine")
+    perf = build_performance_map(
+        [
+            {
+                "workout_id": "w1",
+                "start_time": datetime.now(UTC) - timedelta(days=2),
+                "exercises": [
+                    {
+                        "exercise_template_id": "lying_curl",
+                        "sets": [{"type": "normal", "weight_kg": 60, "reps": 10}],
+                    }
+                ],
+            }
+        ]
+    )
+    ghr_swap = calibrate_swap(
+        lying_curl,
+        ghr,
+        perf_map=perf,
+        catalog_by_id={"lying_curl": lying_curl, "ghr": ghr},
+        target_reps_lo=8,
+        target_reps_hi=10,
+        rep_range_label="8-10",
+        unit="lbs",
+        score=80.0,
+        reasons=[],
+    )
+    assert ghr_swap.display_weight is None
+    assert ghr_swap.confidence_label == "bodyweight"
+
+    # Pull Up should not get both Lat Pulldown (Cable) and Lat Pulldown (Machine) in top 2.
+    pull_up = ExerciseInfo("pull_up", "Pull Up", "reps_only", "lats", ("biceps",), "none")
+    lat_cable = ExerciseInfo(
+        "lat_cable", "Lat Pulldown (Cable)", "weight_reps", "lats", ("biceps",), "cable"
+    )
+    lat_mach = ExerciseInfo(
+        "lat_mach", "Lat Pulldown (Machine)", "weight_reps", "lats", ("biceps",), "machine"
+    )
+    db_row = ExerciseInfo("db_row", "Dumbbell Row", "weight_reps", "lats", ("biceps",), "dumbbell")
+    ranked = rank_backup_candidates(
+        pull_up,
+        [pull_up, lat_cable, lat_mach, db_row],
+        available_equipment={"cable", "machine", "dumbbell", "none"},
+        logged_template_ids=set(),
+        limit=3,
+        diversify_top=2,
+    )
+    top_two = [c.title for c, _, _ in ranked[:2]]
+    assert not ("Lat Pulldown (Cable)" in top_two and "Lat Pulldown (Machine)" in top_two)
+
+
+def test_forker_preserves_unknown_custom_exercises_and_duration_sets():
+    catalog = _sample_catalog()
+    _, items, payload = build_forked_routine(
+        routine_title="Mixed Day",
+        routine_exercises=[
+            {
+                "exercise_template_id": "bb_bench",
+                "rest_seconds": 120,
+                "sets": [{"type": "normal", "weight_kg": 80, "reps": 8}],
+            },
+            {
+                "exercise_template_id": "custom_unindexed_id",
+                "title": "My Custom Carry",
+                "rest_seconds": 60,
+                "sets": [{"type": "normal", "duration_seconds": 45, "distance_meters": 30}],
+            },
+        ],
+        unavailable_equipment={"barbell"},
+        user_available_equipment={"barbell", "dumbbell", "machine"},
+        catalog=catalog,
+        perf_map={},
+        overrides_by_primary={},
+        unit="kg",
+    )
+    assert len(items) == 2
+    assert len(payload["exercises"]) == 2
+    assert items[1].final_template_id == "custom_unindexed_id"
+    assert payload["exercises"][1]["sets"][0]["duration_seconds"] == 45
+    assert payload["exercises"][1]["sets"][0]["distance_meters"] == 30

@@ -497,8 +497,11 @@ def score_backup_candidate(
     """Score a candidate backup against the primary exercise and explain why."""
     if candidate.template_id == primary.template_id:
         return -1.0, []
+    if candidate.title.strip().lower() == primary.title.strip().lower():
+        return -1.0, []
     if (
-        candidate.exercise_type in {"duration", "distance_duration"}
+        candidate.exercise_type
+        in {"duration", "distance_duration", "floors_duration", "steps_duration"}
         and primary.exercise_type == "weight_reps"
     ):
         return -1.0, []
@@ -629,6 +632,7 @@ def rank_backup_candidates(
 
     selected: list[tuple[ExerciseInfo, float, list[str]]] = []
     selected_ids: set[str] = set()
+    selected_infos: list[ExerciseInfo] = []
     used_equipment: set[str] = set()
 
     for pid in pinned:
@@ -641,9 +645,10 @@ def rank_backup_candidates(
                 )
                 selected.append((cand, max(sc, 100.0), ["Pinned backup", *reasons]))
                 selected_ids.add(pid)
+                selected_infos.append(cand)
                 used_equipment.add(eff_eq)
 
-    # Fill the top `diversify_top` slots preferring distinct equipment when scores stay competitive.
+    # Fill the top `diversify_top` slots preferring distinct equipment and distinct stations.
     while len(selected) < diversify_top:
         remaining = [item for item in scored if item[0].template_id not in selected_ids]
         if not remaining:
@@ -654,13 +659,25 @@ def rank_backup_candidates(
                 item
                 for item in remaining
                 if infer_effective_equipment(item[0].title, item[0].equipment) not in used_equipment
+                and not any(is_same_station_conflict(prev, item[0]) for prev in selected_infos)
                 and item[1] >= best_score - 35.0
             ),
-            remaining[0],
+            None,
         )
+        if pick is None:
+            pick = next(
+                (
+                    item
+                    for item in remaining
+                    if not any(is_same_station_conflict(prev, item[0]) for prev in selected_infos)
+                    and item[1] >= best_score - 35.0
+                ),
+                remaining[0],
+            )
         cand, sc, reasons = pick
         selected.append((cand, sc, reasons))
         selected_ids.add(cand.template_id)
+        selected_infos.append(cand)
         used_equipment.add(infer_effective_equipment(cand.title, cand.equipment))
 
     for cand, sc, reasons in scored:
