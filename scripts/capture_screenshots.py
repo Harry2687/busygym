@@ -152,7 +152,7 @@ def capture_variant(
     page.wait_for_selector("text=swapped", timeout=10000)
     page.wait_for_timeout(500)
 
-    page.evaluate(f"window.scrollTo(0, {285 if is_mobile else 305})")
+    page.evaluate(f"window.scrollTo(0, {245 if is_mobile else 305})")
     page.wait_for_timeout(300)
     page.screenshot(path=str(out_dir / f"03_adapt_routine_{label}.png"))
 
