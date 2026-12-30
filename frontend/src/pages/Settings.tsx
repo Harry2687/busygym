@@ -1,6 +1,8 @@
 import {
+  Activity,
   BookOpen,
   ChevronRight,
+  Dumbbell,
   Eraser,
   Monitor,
   Moon,
@@ -11,13 +13,39 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, formatEquipment, type UserProfile, type WebhookLogItem } from "../api/client";
+import {
+  api,
+  formatEquipment,
+  type UserProfile,
+  type WebhookLogItem,
+  type WebhookStatusSummary,
+} from "../api/client";
 import { HevyToggle } from "../components/HevyUI";
 import type { ThemePreference } from "../theme";
+
+const KG_TO_LBS = 2.20462262185;
+
+function formatDbMaxForUnit(maxKg: number | null, unit: "kg" | "lbs"): string {
+  if (maxKg === null || maxKg <= 0) return "";
+  const val = unit === "lbs" ? Math.round(maxKg * KG_TO_LBS * 2) / 2 : Math.round(maxKg * 2) / 2;
+  return String(val);
+}
+
+function formatWebhookTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "Recently";
+  return dt.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 interface SettingsProps {
   user: UserProfile;
   allEquipment: string[];
+  webhookStatus: WebhookStatusSummary;
   themePreference: ThemePreference;
   onThemeChange: (pref: ThemePreference) => void;
   onRefresh: () => Promise<void>;
@@ -30,6 +58,7 @@ interface SettingsProps {
 export function Settings({
   user,
   allEquipment,
+  webhookStatus,
   themePreference,
   onThemeChange,
   onRefresh,
@@ -42,6 +71,18 @@ export function Settings({
   const [maxSwaps, setMaxSwaps] = useState<number>(user.max_swaps_per_exercise);
   const [equipment, setEquipment] = useState<string[]>(user.available_equipment);
   const [autoWebhook, setAutoWebhook] = useState<boolean>(user.auto_sync_webhook);
+  const [maxDbInput, setMaxDbInput] = useState<string>(() =>
+    formatDbMaxForUnit(user.gym_profile.max_dumbbell_kg, user.weight_unit),
+  );
+  const [dbStep, setDbStep] = useState<number | null>(() =>
+    user.gym_profile.step_unit === user.weight_unit ? user.gym_profile.dumbbell_step : null,
+  );
+  const [bbStep, setBbStep] = useState<number | null>(() =>
+    user.gym_profile.step_unit === user.weight_unit ? user.gym_profile.barbell_step : null,
+  );
+  const [machStep, setMachStep] = useState<number | null>(() =>
+    user.gym_profile.step_unit === user.weight_unit ? user.gym_profile.machine_step : null,
+  );
   const [logs, setLogs] = useState<WebhookLogItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [cleaning, setCleaning] = useState(false);
@@ -53,7 +94,29 @@ export function Settings({
     setMaxSwaps(user.max_swaps_per_exercise);
     setEquipment(user.available_equipment);
     setAutoWebhook(user.auto_sync_webhook);
+    setMaxDbInput(formatDbMaxForUnit(user.gym_profile.max_dumbbell_kg, user.weight_unit));
+    const sameUnit = user.gym_profile.step_unit === user.weight_unit;
+    setDbStep(sameUnit ? user.gym_profile.dumbbell_step : null);
+    setBbStep(sameUnit ? user.gym_profile.barbell_step : null);
+    setMachStep(sameUnit ? user.gym_profile.machine_step : null);
   }, [user]);
+
+  function handleUnitChange(nextUnit: "kg" | "lbs") {
+    if (nextUnit === unit) return;
+    const parsedMax = parseFloat(maxDbInput);
+    if (!Number.isNaN(parsedMax) && parsedMax > 0) {
+      const converted =
+        nextUnit === "lbs"
+          ? Math.round(parsedMax * KG_TO_LBS * 2) / 2
+          : Math.round((parsedMax / KG_TO_LBS) * 2) / 2;
+      setMaxDbInput(String(converted));
+    }
+    setUnit(nextUnit);
+    // Reset custom steps to Auto when switching units so kg steps aren't misapplied in lbs.
+    setDbStep(null);
+    setBbStep(null);
+    setMachStep(null);
+  }
 
   useEffect(() => {
     api
@@ -73,6 +136,20 @@ export function Settings({
       onToast("Select at least one equipment type", "error");
       return;
     }
+    let maxDumbbellKg: number | null = null;
+    if (maxDbInput.trim() !== "") {
+      const parsed = parseFloat(maxDbInput);
+      if (Number.isNaN(parsed) || parsed <= 0) {
+        onToast("Enter a valid max dumbbell weight or leave blank for no limit", "error");
+        return;
+      }
+      maxDumbbellKg =
+        unit === "lbs" ? Number((parsed / KG_TO_LBS).toFixed(2)) : Number(parsed.toFixed(2));
+      if (maxDumbbellKg > 200) {
+        onToast("Max dumbbell weight per hand looks too high", "error");
+        return;
+      }
+    }
     setSaving(true);
     try {
       await api.updateSettings({
@@ -80,6 +157,13 @@ export function Settings({
         available_equipment: equipment,
         max_swaps_per_exercise: maxSwaps,
         auto_sync_webhook: autoWebhook,
+        gym_profile: {
+          max_dumbbell_kg: maxDumbbellKg,
+          dumbbell_step: dbStep,
+          barbell_step: bbStep,
+          machine_step: machStep,
+          step_unit: unit,
+        },
       });
       await onRefresh();
       onToast("Settings saved", "success");
@@ -179,7 +263,7 @@ export function Settings({
                 <button
                   key={u}
                   type="button"
-                  onClick={() => setUnit(u)}
+                  onClick={() => handleUnitChange(u)}
                   className={`rounded-lg py-2 text-[13px] font-semibold uppercase transition cursor-pointer ${
                     unit === u
                       ? "bg-[var(--hevy-blue)] text-white"
@@ -240,13 +324,141 @@ export function Settings({
           </div>
         </fieldset>
 
+        {/* Gym Equipment Profile: Max Dumbbell Ceiling & Custom Weight Increments */}
+        <div className="space-y-4 border-t border-[var(--hevy-divider)] pt-4">
+          <div className="flex items-center gap-2">
+            <Dumbbell className="h-4 w-4 text-[var(--hevy-blue)]" />
+            <div>
+              <div className="text-[13px] font-semibold text-[var(--hevy-text)]">
+                Gym Weight Limits &amp; Increments
+              </div>
+              <p className="text-[12px] text-[var(--hevy-text-secondary)]">
+                Match your gym&apos;s heaviest dumbbells and real plate/stack jumps.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 rounded-xl bg-[var(--hevy-inset)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="max-db-input"
+                className="text-[12px] font-semibold text-[var(--hevy-text)]"
+              >
+                Heaviest Dumbbell (per hand)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="max-db-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.5"
+                  min="1"
+                  value={maxDbInput}
+                  onChange={(e) => setMaxDbInput(e.target.value)}
+                  placeholder="No limit"
+                  className="w-24 rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-2.5 py-1.5 text-right font-mono text-[12px] text-[var(--hevy-text)] placeholder:text-[var(--hevy-text-muted)] focus:border-[var(--hevy-blue)] focus:outline-none"
+                />
+                <span className="text-[12px] text-[var(--hevy-text-secondary)]">{unit}/ea</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "No limit", val: "" },
+                ...(unit === "kg"
+                  ? [
+                      { label: "24 kg", val: "24" },
+                      { label: "30 kg", val: "30" },
+                      { label: "40 kg", val: "40" },
+                      { label: "50 kg", val: "50" },
+                    ]
+                  : [
+                      { label: "50 lb", val: "50" },
+                      { label: "65 lb", val: "65" },
+                      { label: "80 lb", val: "80" },
+                      { label: "100 lb", val: "100" },
+                    ]),
+              ].map((preset) => {
+                const active = maxDbInput.trim() === preset.val;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setMaxDbInput(preset.val)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      active
+                        ? "bg-[var(--hevy-blue)] text-white"
+                        : "border border-[var(--hevy-border)] bg-[var(--hevy-surface)] text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--hevy-text-secondary)]">
+              Swaps heavier than your max dumbbell automatically cap at this weight and scale reps
+              upward (or prioritize an uncapped barbell/machine option).
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                {
+                  label: `Dumbbell step (${unit}/ea)`,
+                  value: dbStep,
+                  setter: setDbStep,
+                  options: unit === "kg" ? [null, 1, 2, 2.5] : [null, 2.5, 5],
+                },
+                {
+                  label: `Barbell step (${unit})`,
+                  value: bbStep,
+                  setter: setBbStep,
+                  options: unit === "kg" ? [null, 1.25, 2.5, 5] : [null, 2.5, 5, 10],
+                },
+                {
+                  label: `Machine/cable (${unit})`,
+                  value: machStep,
+                  setter: setMachStep,
+                  options: unit === "kg" ? [null, 2.5, 5, 7.5] : [null, 5, 10],
+                },
+              ] as const
+            ).map((field) => (
+              <div key={field.label} className="rounded-xl bg-[var(--hevy-inset)] p-3">
+                <div className="text-[11px] font-semibold text-[var(--hevy-text)]">
+                  {field.label}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {field.options.map((opt) => {
+                    const active = field.value === opt;
+                    return (
+                      <button
+                        key={opt === null ? "auto" : String(opt)}
+                        type="button"
+                        onClick={() => field.setter(opt)}
+                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold tabular-nums transition cursor-pointer ${
+                          active
+                            ? "bg-[var(--hevy-blue)] text-white"
+                            : "bg-[var(--hevy-surface)] text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+                        }`}
+                      >
+                        {opt === null ? "Auto" : opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="flex items-center justify-between gap-4 rounded-xl bg-[var(--hevy-inset)] p-4">
           <div>
             <div className="text-[13px] font-semibold text-[var(--hevy-text)]">
               Auto-update swaps after workouts
             </div>
             <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Automatically refreshes backup weights after you log a workout in Hevy.
+              Automatically refreshes backup weights and restores temporary swaps via Hevy webhooks.
             </p>
           </div>
           <HevyToggle
@@ -267,24 +479,60 @@ export function Settings({
         </button>
       </div>
 
-      {logs.length > 0 && (
-        <div className="hevy-card rounded-2xl p-5">
-          <h2 className="text-[13px] font-bold text-[var(--hevy-text)]">Recent Webhook Activity</h2>
+      {/* Live Webhook Auto-Refresh Status Card */}
+      <div className="hevy-card rounded-2xl p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-[var(--hevy-blue)]" />
+            <h2 className="text-[13px] font-bold text-[var(--hevy-text)]">
+              Webhook Auto-Refresh &amp; Restore
+            </h2>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              webhookStatus.enabled
+                ? "bg-[var(--hevy-success-bg)] text-[var(--hevy-success-text)]"
+                : "bg-[var(--hevy-subtle)] text-[var(--hevy-text-secondary)]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                webhookStatus.enabled ? "bg-emerald-500" : "bg-[var(--hevy-text-muted)]"
+              }`}
+            />
+            {webhookStatus.enabled ? "Active" : "Manual Sync Only"}
+          </span>
+        </div>
+
+        <p className="mt-2 text-[12px] leading-relaxed text-[var(--hevy-text-secondary)]">
+          {webhookStatus.last_event
+            ? `Last webhook (${formatWebhookTime(webhookStatus.last_event.received_at)}): ${webhookStatus.last_event.detail}.`
+            : webhookStatus.enabled
+              ? "Ready — BusyGym listens for signed workout.created webhooks to refresh backup weights and auto-restore temporary swaps."
+              : "Enable auto-update above to refresh your Hevy Pinned Notes automatically after every logged workout."}
+        </p>
+
+        {logs.length > 0 && (
           <div className="mt-3 space-y-2">
             {logs.slice(0, 5).map((log) => (
               <div
                 key={log.id}
                 className="flex items-center justify-between gap-2 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-2.5 text-[12px]"
               >
-                <span className="truncate text-[var(--hevy-text)]">{log.detail}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-[var(--hevy-text)]">{log.detail}</div>
+                  <div className="text-[11px] text-[var(--hevy-text-secondary)]">
+                    {log.event_type} · {formatWebhookTime(log.received_at)}
+                  </div>
+                </div>
                 <span className="shrink-0 rounded-md bg-[var(--hevy-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--hevy-text-secondary)]">
                   {log.status}
                 </span>
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Grouped iOS-Style Actions Card */}
       <div className="hevy-card divide-y divide-[var(--hevy-divider)] overflow-hidden rounded-2xl">

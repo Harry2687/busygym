@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Pin,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   StickyNote,
   UploadCloud,
@@ -17,21 +18,28 @@ import {
   type DashboardResponse,
   formatEquipment,
   formatSwapWeight,
+  type GymEquipmentProfile,
   type NoteDiff,
   type RoutineExerciseItem,
 } from "../api/client";
+import { CheatSheetModal } from "../components/CheatSheetModal";
 import { EquipmentAvatar } from "../components/HevyUI";
 import { QuickSwapPanel } from "../components/QuickSwapPanel";
+import type { ResolvedTheme } from "../theme";
 
 interface DashboardProps {
   data: DashboardResponse;
   weightUnit: "kg" | "lbs";
+  gymProfile: GymEquipmentProfile;
+  resolvedTheme: ResolvedTheme;
   isDemo: boolean;
   selectedRoutineId: string;
   onSelectRoutine: (id: string) => void;
   searchQuery: string;
   onRefresh: () => Promise<void>;
   onOpenHowItWorks: () => void;
+  onInspectSwap?: () => void;
+  onNoteSynced?: () => void;
   onToast: (msg: string, tone?: "success" | "error") => void;
 }
 
@@ -62,17 +70,22 @@ function formatPrimaryLastLogged(
 export function Dashboard({
   data,
   weightUnit,
+  gymProfile,
+  resolvedTheme,
   isDemo,
   selectedRoutineId,
   onSelectRoutine,
   searchQuery,
   onRefresh,
   onOpenHowItWorks,
+  onInspectSwap,
+  onNoteSynced,
   onToast,
 }: DashboardProps) {
   const [expandedSwapKey, setExpandedSwapKey] = useState<string | null>(null);
   const [expandedAltsId, setExpandedAltsId] = useState<string | null>(null);
   const [previewNoteDiff, setPreviewNoteDiff] = useState<NoteDiff | null>(null);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [weightInput, setWeightInput] = useState<string>("");
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [selectedDiffIds, setSelectedDiffIds] = useState<Record<string, boolean>>({});
@@ -114,6 +127,7 @@ export function Dashboard({
     try {
       const res = await api.syncNotes(ids);
       setSyncModalOpen(false);
+      onNoteSynced?.();
       await onRefresh();
       const total = res.created + res.updated + res.deleted;
       if (res.errors.length) {
@@ -210,7 +224,7 @@ export function Dashboard({
         </div>
       )}
 
-      {/* Desktop Sync Callout Bar */}
+      {/* Desktop Sync & Cheat Sheet Callout Bar */}
       <div className="hevy-card hidden items-center justify-between gap-4 rounded-2xl px-5 py-3.5 md:flex">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 text-[13px] font-semibold text-[var(--hevy-text)]">
@@ -229,22 +243,63 @@ export function Dashboard({
             </button>
           </div>
           <div className="text-[12px] text-[var(--hevy-text-secondary)]">
-            Click any backup to see how the weight was estimated, adjust it, or pick another
-            exercise.
+            Click any backup to see how the weight was estimated, adjust it, or export a shareable
+            cheat sheet.
           </div>
         </div>
-        <button
-          type="button"
-          onClick={openSyncModal}
-          disabled={changedDiffs.length === 0}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
-        >
-          <UploadCloud className="h-4 w-4" />
-          {changedDiffs.length > 0
-            ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"}`
-            : "Synced"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {activeRoutine && (
+            <button
+              type="button"
+              onClick={() => {
+                onInspectSwap?.();
+                setCheatSheetOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-subtle)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+            >
+              <Share2 className="h-4 w-4 text-[var(--hevy-blue)]" />
+              Cheat Sheet
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openSyncModal}
+            disabled={changedDiffs.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
+          >
+            <UploadCloud className="h-4 w-4" />
+            {changedDiffs.length > 0
+              ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"}`
+              : "Synced"}
+          </button>
+        </div>
       </div>
+
+      {/* Mobile Cheat Sheet & How It Works Strip */}
+      {activeRoutine && (
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              onInspectSwap?.();
+              setCheatSheetOpen(true);
+            }}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--hevy-text)] transition active:scale-[0.99] cursor-pointer"
+          >
+            <Share2 className="h-4 w-4 text-[var(--hevy-blue)]" />
+            Share / Export Cheat Sheet
+          </button>
+          <button
+            type="button"
+            onClick={onOpenHowItWorks}
+            title="How weight estimates work"
+            aria-label="How weight estimates work"
+            className="inline-flex items-center justify-center rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3 py-2.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] cursor-pointer"
+          >
+            <BookOpen className="h-4 w-4 text-[var(--hevy-blue)]" />
+          </button>
+        </div>
+      )}
 
       {data.routines.length === 0 ? (
         <div className="space-y-4">
@@ -289,6 +344,7 @@ export function Dashboard({
                     if (expandedSwapKey === key) {
                       setExpandedSwapKey(null);
                     } else {
+                      onInspectSwap?.();
                       setExpandedSwapKey(key);
                       setWeightInput(currentWeight !== null ? String(currentWeight) : "");
                     }
@@ -387,6 +443,18 @@ export function Dashboard({
           onToggle={(id) => setSelectedDiffIds((prev) => ({ ...prev, [id]: !prev[id] }))}
           onClose={() => setSyncModalOpen(false)}
           onConfirm={handleSyncConfirmed}
+        />
+      )}
+
+      {/* Shareable Busy Gym Cheat Sheet Modal */}
+      {cheatSheetOpen && activeRoutine && (
+        <CheatSheetModal
+          routine={activeRoutine}
+          weightUnit={weightUnit}
+          gymProfile={gymProfile}
+          resolvedTheme={resolvedTheme}
+          onClose={() => setCheatSheetOpen(false)}
+          onToast={onToast}
         />
       )}
     </div>
@@ -512,7 +580,7 @@ function ExerciseCard({
                         {swap.backup_title}
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-[12px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
                       <span className="text-[var(--hevy-text-secondary)]">
                         {formatEquipment(swap.backup_equipment)}
                       </span>
@@ -521,6 +589,11 @@ function ExerciseCard({
                       >
                         {swap.confidence_label}
                       </span>
+                      {swap.capped_at_max && (
+                        <span className="rounded-md bg-[var(--hevy-warn-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--hevy-warn-text)]">
+                          DB max
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

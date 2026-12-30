@@ -78,13 +78,13 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
               3. Gym Weight Increments
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Every suggestion rounds to real gym increments: 2.5 kg / 5 lb barbell jumps, 5 kg
-              heavy cable/machine stacks, and 4 kg bilateral dumbbell totals (2 kg per hand), shown
-              as{" "}
+              Every suggestion rounds to real gym increments (or your custom dumbbell, barbell, and
+              stack steps in Settings), shown as{" "}
               <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
                 ~64 kg (32/ea)
               </span>{" "}
-              to match Hevy&apos;s combined-total dumbbell logging.
+              to match Hevy&apos;s combined-total dumbbell logging. If you set a gym dumbbell max,
+              heavier dumbbell swaps cap at your ceiling and adjust reps automatically.
             </p>
           </section>
 

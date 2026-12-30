@@ -1,5 +1,7 @@
 import {
+  Activity,
   ClipboardList,
+  Copy,
   Dumbbell,
   LogOut,
   RefreshCw,
@@ -12,7 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type DashboardResponse, type MeResponse } from "./api/client";
+import { type ActiveSnapshot, api, type DashboardResponse, type MeResponse } from "./api/client";
+import { DemoQuickstartBanner, type DemoTourProgress } from "./components/DemoQuickstartBanner";
 import { BrandMark, ThemeToggleButton, UserAvatar } from "./components/HevyUI";
 import { HowItWorksModal } from "./components/HowItWorksModal";
 import { Dashboard } from "./pages/Dashboard";
@@ -58,6 +61,12 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showPublicPrivacy, setShowPublicPrivacy] = useState<boolean>(() => isPrivacyPath());
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [demoTourDismissed, setDemoTourDismissed] = useState(false);
+  const [demoTourProgress, setDemoTourProgress] = useState<DemoTourProgress>({
+    inspectedSwap: false,
+    syncedNote: false,
+    adaptedRoutine: false,
+  });
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
   const urlError = new URLSearchParams(window.location.search).get("error");
@@ -167,6 +176,19 @@ export function App() {
       showToast(err instanceof Error ? err.message : "Restore failed", "error");
     } finally {
       setRestoringId(null);
+    }
+  }
+
+  async function handleCopySnapshotBackup(snap: ActiveSnapshot) {
+    const lines = [
+      `Original Routine Backup: ${snap.original_title}`,
+      ...snap.original_exercises_summary.map((item) => `- ${item}`),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("Copied original routine backup", "success");
+    } catch {
+      showToast("Could not access clipboard", "error");
     }
   }
 
@@ -484,6 +506,17 @@ export function App() {
               </p>
             )}
 
+            {/* Guided Demo / Judge Quickstart Strip */}
+            {user.is_demo && !demoTourDismissed && (tab === "swaps" || tab === "forker") && (
+              <DemoQuickstartBanner
+                oauthConfigured={!!me.oauth_configured}
+                progress={demoTourProgress}
+                onGoSwaps={() => navigateTab("swaps")}
+                onGoAdapt={() => navigateTab("forker")}
+                onDismiss={() => setDemoTourDismissed(true)}
+              />
+            )}
+
             {/* Active Temporary Swap Restore Banner */}
             {dashboard.active_snapshots.length > 0 && (
               <div className="mb-4 space-y-2.5">
@@ -501,15 +534,27 @@ export function App() {
                         original when you&apos;re done.
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRestoreSnapshot(snap.routine_id)}
-                      disabled={restoringId === snap.routine_id}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      {restoringId === snap.routine_id ? "Restoring..." : "Restore Original"}
-                    </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {snap.original_exercises_summary.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopySnapshotBackup(snap)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy Backup
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreSnapshot(snap.routine_id)}
+                        disabled={restoringId === snap.routine_id}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        {restoringId === snap.routine_id ? "Restoring..." : "Restore Original"}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -519,22 +564,40 @@ export function App() {
               <Dashboard
                 data={dashboard}
                 weightUnit={user.weight_unit}
+                gymProfile={user.gym_profile}
+                resolvedTheme={resolvedTheme}
                 isDemo={user.is_demo}
                 selectedRoutineId={selectedRoutineId}
                 onSelectRoutine={setSelectedRoutineId}
                 searchQuery={searchQuery}
                 onRefresh={loadState}
                 onOpenHowItWorks={() => setShowHowItWorks(true)}
+                onInspectSwap={() =>
+                  setDemoTourProgress((prev) =>
+                    prev.inspectedSwap ? prev : { ...prev, inspectedSwap: true },
+                  )
+                }
+                onNoteSynced={() =>
+                  setDemoTourProgress((prev) =>
+                    prev.syncedNote ? prev : { ...prev, syncedNote: true },
+                  )
+                }
                 onToast={showToast}
               />
             )}
             {tab === "forker" && (
               <RoutineForker
                 data={dashboard}
+                weightUnit={user.weight_unit}
                 isDemo={user.is_demo}
                 selectedRoutineId={selectedRoutineId}
                 onSelectRoutine={setSelectedRoutineId}
                 onRefresh={loadState}
+                onRoutineAdapted={() =>
+                  setDemoTourProgress((prev) =>
+                    prev.adaptedRoutine ? prev : { ...prev, adaptedRoutine: true },
+                  )
+                }
                 onToast={showToast}
               />
             )}
@@ -542,6 +605,7 @@ export function App() {
               <Settings
                 user={user}
                 allEquipment={dashboard.all_equipment}
+                webhookStatus={dashboard.webhook_status}
                 themePreference={themePreference}
                 onThemeChange={setThemePreference}
                 onRefresh={loadState}
@@ -614,6 +678,38 @@ export function App() {
                   </div>
                   <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
                     {formatRelativeSync(user.last_synced_at)}
+                  </div>
+
+                  <div className="mt-3.5 rounded-xl bg-[var(--hevy-inset)] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--hevy-text)]">
+                        <Activity className="h-3.5 w-3.5 text-[var(--hevy-blue)]" />
+                        Webhook Auto-Sync
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                          dashboard.webhook_status.enabled
+                            ? "text-[var(--hevy-success-text)]"
+                            : "text-[var(--hevy-text-secondary)]"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            dashboard.webhook_status.enabled
+                              ? "bg-emerald-500"
+                              : "bg-[var(--hevy-text-muted)]"
+                          }`}
+                        />
+                        {dashboard.webhook_status.enabled ? "Active" : "Paused"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--hevy-text-secondary)]">
+                      {dashboard.webhook_status.last_event
+                        ? dashboard.webhook_status.last_event.detail
+                        : dashboard.webhook_status.enabled
+                          ? "Listening for signed Hevy workout webhooks."
+                          : "Enable in Settings for automatic post-workout refreshes."}
+                    </p>
                   </div>
                 </div>
               </div>

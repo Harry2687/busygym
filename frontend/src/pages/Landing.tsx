@@ -104,6 +104,10 @@ export function Landing({
             <div className="mt-5 flex flex-col gap-2 text-[13px] text-[var(--hevy-text-secondary)] sm:flex-row sm:flex-wrap sm:gap-x-5">
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[var(--hevy-success-text)]" />
+                Works with Free Hevy accounts (no Pro needed)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-[var(--hevy-success-text)]" />
                 Keeps your personal notes intact
               </span>
               <span className="inline-flex items-center gap-1.5">

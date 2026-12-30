@@ -42,10 +42,10 @@ Independent companion app for Hevy built for **Hevy Labs (First Edition, 2026)**
 
 ### 3. Hevy OAuth Integration Review (For >10 Users / Community Choice)
 - [x] Submitted **Integration Review** at `https://developers.hevy.com/apps` (Dec 26) with direct `/privacy` URL (`https://busygym.harrys-lab.com/privacy`) and live demo link.
-- [ ] Monitor approval status (while under review, keep headroom in the 10-account sandbox so judges can connect their own Hevy accounts).
+- [ ] Monitor approval status (note: judges' accounts do not count toward the 10-account sandbox cap, so up to 9 tester slots can be used immediately while waiting for approval).
 
 ### 4. Hevy Labs Submission Package
-- **Submission Deadline:** **January 16, 2027 at 23:59 CST** (Freeze rule: projects are judged as submitted — do not submit until final polish is shipped).
+- **Submission Deadline:** **January 16, 2027 at 23:59 PST** (Freeze rule: projects are judged as submitted — do not submit until final polish is shipped).
 - **Community Choice Cutoff:** **January 19, 2027 at 23:59 PST** (ranked by total connected Hevy accounts).
 - **Winners Announced:** **January 20, 2027**.
 - **Submission Form:** `https://form.typeform.com/to/CEbSAyiA`

@@ -1,3 +1,11 @@
+export interface GymEquipmentProfile {
+  max_dumbbell_kg: number | null;
+  dumbbell_step: number | null;
+  barbell_step: number | null;
+  machine_step: number | null;
+  step_unit: "kg" | "lbs";
+}
+
 export interface UserProfile {
   id: string;
   username: string;
@@ -6,6 +14,7 @@ export interface UserProfile {
   is_pro: boolean;
   auto_sync_webhook: boolean;
   available_equipment: string[];
+  gym_profile: GymEquipmentProfile;
   max_swaps_per_exercise: number;
   last_synced_at: string | null;
   is_demo: boolean;
@@ -37,6 +46,7 @@ export interface CalibratedSwap {
   score: number;
   reasons: string[];
   is_pinned: boolean;
+  capped_at_max: boolean;
 }
 
 export interface NoteDiff {
@@ -88,6 +98,13 @@ export interface ActiveSnapshot {
   blocked_equipment: string[];
   auto_restore_on_workout: boolean;
   created_at: string;
+  original_exercises_summary: string[];
+}
+
+export interface WebhookStatusSummary {
+  enabled: boolean;
+  processed_count: number;
+  last_event: WebhookLogItem | null;
 }
 
 export interface DashboardResponse {
@@ -97,6 +114,7 @@ export interface DashboardResponse {
   active_snapshots: ActiveSnapshot[];
   routine_limit_reached: boolean;
   free_routine_limit: number;
+  webhook_status: WebhookStatusSummary;
   stats: {
     routine_count: number;
     tracked_exercises: number;
@@ -296,6 +314,7 @@ export const api = {
     available_equipment?: string[];
     max_swaps_per_exercise?: number;
     auto_sync_webhook?: boolean;
+    gym_profile?: GymEquipmentProfile;
   }) =>
     apiFetch<{ ok: boolean }>("/api/settings", {
       method: "PATCH",
