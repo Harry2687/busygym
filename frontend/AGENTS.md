@@ -29,5 +29,7 @@ Use tokens in `src/index.css` and fonts in `index.html`. Keep the UI calm, legib
 ## Verification
 
 - Run `bun run --cwd frontend check && bun run --cwd frontend build` (or `npm run check && npm run build` inside `frontend/` without touching `bun.lock`).
+- Rebuild `frontend/dist` before running `uv run --project backend scripts/capture_screenshots.py`, since the script serves the built bundle.
+- Keep `public/manifest.json` and `public/og-card.{svg,png}` in sync with `src/index.css` when updating theme colors or landing preview styling.
 - Preserve accessible labels used by `scripts/capture_screenshots.py` (`Try Demo`, `Demo Walkthrough`, `Dismiss walkthrough`, `Cheat Sheet`, `Share / Export Cheat Sheet`, `Sync N Notes`, `Review & Sync`, `Temporary In-Place`, `Apply Temporarily to Routine`, `Gym Weight Limits`).
 - Visually inspect desktop and mobile (`375px` width) renders in dark and light mode for color budget, single-layer cards, wrapping/overflow, and unobstructed mobile bottom controls.
