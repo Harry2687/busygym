@@ -179,6 +179,10 @@ export function Dashboard({
     changedDiffs.length > 0
       ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready`
       : "All pinned notes synced";
+  const mobileSyncSummary =
+    changedDiffs.length > 0
+      ? `${changedDiffs.length} note update${changedDiffs.length === 1 ? "" : "s"} ready`
+      : "All notes synced";
 
   return (
     <div className="space-y-5 pb-36 md:pb-10">
@@ -240,13 +244,13 @@ export function Dashboard({
       </div>
 
       {/* Mobile Compact Status & Actions Strip */}
-      <div className="flex items-center justify-between gap-2 md:hidden">
-        <span className="text-[13px] text-[var(--hevy-text-secondary)]">{syncSummary}</span>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:hidden">
+        <span className="text-[13px] text-[var(--hevy-text-secondary)]">{mobileSyncSummary}</span>
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenHowItWorks}
-            className="rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-text)] cursor-pointer"
+            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-text)] cursor-pointer"
           >
             How it works
           </button>
@@ -258,7 +262,7 @@ export function Dashboard({
                 onInspectSwap?.();
                 setCheatSheetOpen(true);
               }}
-              className="rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--hevy-text)] transition active:scale-[0.99] cursor-pointer"
+              className="whitespace-nowrap rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--hevy-text)] transition active:scale-[0.99] cursor-pointer"
             >
               Cheat Sheet
             </button>

@@ -107,7 +107,8 @@ export function Landing({
             </div>
 
             <p className="mt-5 text-[12.5px] leading-relaxed text-[var(--hevy-text-muted)]">
-              Works on Free Hevy accounts · Personal notes untouched · One-tap cleanup
+              Works on Free Hevy accounts (no Pro needed) · Personal notes untouched · One-tap
+              cleanup
             </p>
           </div>
 
@@ -189,8 +190,8 @@ export function Landing({
               Swap Notes
             </h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Adds calibrated backup lifts and weights to your Hevy Pinned Notes inside bounded
-              markers, keeping your own cues untouched.
+              Adds backup lifts and weights to your Hevy Pinned Notes inside bounded markers,
+              keeping your own cues untouched.
             </p>
           </div>
           <div>
@@ -199,7 +200,7 @@ export function Landing({
               Adapt Routine
             </h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Swap out busy stations before you start—either as a separate copy or a 1-tap
+              Swap out busy stations before you start, either as a separate copy or a 1-tap
               reversible in-place update for Hevy Free.
             </p>
           </div>
@@ -209,8 +210,8 @@ export function Landing({
               Your Data Only
             </h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Deterministic math over your own Hevy history. Never pooled across users or used to
-              train AI.
+              Uses only your own Hevy workout history. Never shared across users or used to train
+              AI.
             </p>
           </div>
         </section>

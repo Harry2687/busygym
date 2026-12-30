@@ -484,19 +484,19 @@ export function Settings({
             </div>
           )}
         </div>
-
-        {/* Single Primary CTA for Preferences */}
-        <div className="flex justify-end bg-[var(--hevy-inset)] px-5 py-3.5">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="w-full rounded-xl bg-[var(--hevy-blue)] px-5 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] sm:w-auto cursor-pointer disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
-        </div>
       </section>
+
+      {/* Single Primary CTA covering General, Gym Equipment, and Weight Limit preferences */}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="w-full rounded-xl bg-[var(--hevy-blue)] px-5 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] sm:w-auto cursor-pointer disabled:opacity-50"
+        >
+          {saving ? "Saving..." : "Save Changes"}
+        </button>
+      </div>
 
       {/* Group 3: Account & Data Actions */}
       <section className="hevy-card divide-y divide-[var(--hevy-divider)] overflow-hidden rounded-2xl">

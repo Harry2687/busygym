@@ -122,11 +122,12 @@ function renderCheatSheetCanvas(
       };
 
   const rowGap = 18;
+  const swapRowH = 76;
   const headerH = 228;
   const footerH = 108;
   const itemHeights = exercises.map((ex) => {
     const swapCount = Math.max(1, Math.min(ex.swaps.length, 2));
-    return 90 + swapCount * 68 + 16;
+    return 92 + swapCount * swapRowH + 14;
   });
   const bodyH =
     itemHeights.reduce((acc, h) => acc + h, 0) + Math.max(0, exercises.length - 1) * rowGap;
@@ -172,7 +173,7 @@ function renderCheatSheetCanvas(
   ctx.fillStyle = palette.secondary;
   ctx.font = `500 23px ${fontSans}`;
   ctx.fillText(
-    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Calibrated backup lifts for crowded sessions`,
+    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Backup lifts & weights for when equipment is taken`,
     padX,
     186,
   );
@@ -221,7 +222,7 @@ function renderCheatSheetCanvas(
       ctx.font = `500 21px ${fontSans}`;
       ctx.fillText("No backup available for selected equipment", padX + 32, y + 138);
     } else {
-      let rowY = y + 108;
+      let rowY = y + 106;
       for (let sIdx = 0; sIdx < swapsToDraw.length; sIdx++) {
         const swap = swapsToDraw[sIdx];
         const weightStr = `${formatSwapWeight(swap)} × ${swap.rep_range_label}`;
@@ -264,12 +265,12 @@ function renderCheatSheetCanvas(
           ctx.strokeStyle = palette.divider;
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(padX + 32, rowY + 66);
-          ctx.lineTo(padX + innerW - 32, rowY + 66);
+          ctx.moveTo(padX + 32, rowY + 70);
+          ctx.lineTo(padX + innerW - 32, rowY + 70);
           ctx.stroke();
         }
 
-        rowY += 68;
+        rowY += swapRowH;
       }
     }
 
@@ -297,7 +298,7 @@ function renderCheatSheetCanvas(
 
   ctx.fillStyle = palette.muted;
   ctx.font = `500 20px ${fontSans}`;
-  ctx.fillText("Calibrated from personal Hevy history", padX, footerY);
+  ctx.fillText("Estimated from personal Hevy history", padX, footerY);
 
   const brandUrl = "busygym.harrys-lab.com";
   ctx.font = `600 21px ${fontSans}`;
@@ -336,7 +337,19 @@ export function CheatSheetModal({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderCheatSheetCanvas(canvas, routine, weightUnit, gymProfile, cardTheme, format);
+    let cancelled = false;
+    const draw = () => {
+      if (!cancelled) {
+        renderCheatSheetCanvas(canvas, routine, weightUnit, gymProfile, cardTheme, format);
+      }
+    };
+    draw();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(draw);
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [routine, weightUnit, gymProfile, cardTheme, format]);
 
   const fileSlug = routine.title

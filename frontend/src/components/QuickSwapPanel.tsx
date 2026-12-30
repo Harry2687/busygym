@@ -102,7 +102,7 @@ export function QuickSwapPanel({ defaultOpen = false, onToast }: QuickSwapPanelP
           <div>
             <h2 className="text-[14.5px] font-bold text-[var(--hevy-text)]">Quick Swap Lookup</h2>
             <p className="text-[12px] text-[var(--hevy-text-secondary)]">
-              Check calibrated backups for any exercise, even outside your routines.
+              Check backup lifts and working weights for any exercise, even outside your routines.
             </p>
           </div>
           {!defaultOpen && (

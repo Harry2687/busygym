@@ -340,7 +340,7 @@ export function RoutineForker({
               {!data.routine_limit_reached && (
                 <>
                   {" "}
-                  You have free slots—
+                  You have free slots, so{" "}
                   <button
                     type="button"
                     onClick={() => setMode("copy")}
