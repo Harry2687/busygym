@@ -5,6 +5,12 @@ An independent companion app for Hevy that keeps your training moving when the g
 - **Live App:** [https://busygym.harrys-lab.com](https://busygym.harrys-lab.com) (includes instant **Try Demo** with no sign-in required, or **Connect with Hevy** with no Hevy Pro required)
 - **Privacy & Data Handling:** [https://busygym.harrys-lab.com/privacy](https://busygym.harrys-lab.com/privacy)
 
+## Screenshots
+
+![BusyGym Swap Notes](docs/screenshots/01_swap_notes_desktop.png)
+
+![BusyGym Adapt Routine](docs/screenshots/03_adapt_routine_desktop.png)
+
 ## What It Does
 
 - **Backup Swaps & Weight Estimates (Swap Notes):** Analyzes your personal Hevy workout history with Polars to recommend biomechanically equivalent swaps on open equipment, sized to your actual strength:
@@ -22,7 +28,7 @@ An independent companion app for Hevy that keeps your training moving when the g
 
 ## Privacy & Security
 
-- **No cross-user aggregation or AI training:** Deterministic Polars math runs strictly on your own Hevy history.
+- **No cross-user aggregation or AI training:** Weight estimates run strictly on your own Hevy history using Polars.
 - **Encrypted OAuth tokens at rest:** Hevy OAuth 2.0 tokens are Fernet-encrypted at rest (`enc:v1:`) with per-user locking for single-use rotating refresh tokens and secrets stored in GCP Secret Manager.
 - **Hardened & reversible:** Cloudflare-aware per-IP rate limiting (`CF-Connecting-IP`), optional `X-Origin-Verify` header enforcement, same-origin CSRF guard, OIDC-authenticated webhook worker, isolated per-session Demo Mode, one-click BusyGym block removal, and full account/data deletion from Settings.
 
@@ -69,7 +75,7 @@ uv run --project backend scripts/capture_screenshots.py
 ## Database Migrations & Deployment
 
 - Pushes and PRs to `main` run backend `pytest`, `ruff`, `ty`, and frontend Biome + TypeScript + Vite build checks via `.github/workflows/deploy.yml`.
-- Production deploys trigger explicitly on semver tags (`git tag -a v0.3.1 -m "Release v0.3.1" && git push origin main v0.3.1`) or manual **Run workflow** (`workflow_dispatch`) in GitHub Actions. `APP_VERSION` is derived from the git tag.
+- Production deploys trigger explicitly on semver tags (`git tag -a v0.4.0 -m "Release v0.4.0" && git push origin main v0.4.0`) or manual **Run workflow** (`workflow_dispatch`) in GitHub Actions. `APP_VERSION` is derived from the git tag.
 - Each release builds the container image on GitHub Actions, pushes to GCP Artifact Registry, updates and runs the `busygym-migrate` Cloud Run Job (`alembic -c /app/backend/alembic.ini upgrade head`), deploys the new Cloud Run revision, and smoke-tests `/api/health`.
 - When changing SQLModel tables in `backend/app/db/models.py`, generate and review a new Alembic migration locally before releasing:
   ```bash
