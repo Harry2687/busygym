@@ -29,7 +29,7 @@ function applyTheme(resolved: ResolvedTheme) {
   root.classList.toggle("dark", resolved === "dark");
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", resolved === "dark" ? "#000000" : "#F7F8FA");
+    meta.setAttribute("content", resolved === "dark" ? "#09090B" : "#F6F7F9");
   }
 }
 

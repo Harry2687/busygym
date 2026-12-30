@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Share2, X } from "lucide-react";
+import { Check, Download, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   formatEquipment,
@@ -97,42 +97,36 @@ function renderCheatSheetCanvas(
   const isDark = theme === "dark";
   const palette = isDark
     ? {
-        bg: "#000000",
-        card: "#14161A",
-        border: "#262930",
-        inset: "#1B1E24",
-        text: "#F7F8FA",
-        secondary: "#9BA3B0",
-        muted: "#6B7280",
-        blue: "#0A84FF",
-        blueSoft: "rgba(10, 132, 255, 0.16)",
-        greenBg: "rgba(16, 185, 129, 0.15)",
-        greenText: "#34D399",
-        warnBg: "rgba(245, 158, 11, 0.16)",
-        warnText: "#FBBF24",
+        bg: "#09090B",
+        card: "#131316",
+        border: "rgba(255, 255, 255, 0.09)",
+        divider: "rgba(255, 255, 255, 0.07)",
+        text: "#FAFAFA",
+        secondary: "#9898A3",
+        muted: "#686873",
+        accent: "#60B0FF",
+        greenText: "#32D74B",
+        warnText: "#FFD60A",
       }
     : {
-        bg: "#F2F4F7",
+        bg: "#F6F7F9",
         card: "#FFFFFF",
-        border: "#E2E6EC",
-        inset: "#F7F8FA",
-        text: "#111827",
-        secondary: "#4B5563",
-        muted: "#6B7280",
-        blue: "#1D82F5",
-        blueSoft: "rgba(29, 130, 245, 0.10)",
-        greenBg: "rgba(16, 185, 129, 0.12)",
-        greenText: "#047857",
-        warnBg: "rgba(217, 119, 6, 0.12)",
+        border: "rgba(17, 24, 39, 0.09)",
+        divider: "rgba(17, 24, 39, 0.07)",
+        text: "#111317",
+        secondary: "#5F6673",
+        muted: "#8C93A1",
+        accent: "#1677F0",
+        greenText: "#067647",
         warnText: "#B45309",
       };
 
-  const rowGap = 20;
-  const headerH = 246;
-  const footerH = 112;
+  const rowGap = 18;
+  const headerH = 228;
+  const footerH = 108;
   const itemHeights = exercises.map((ex) => {
     const swapCount = Math.max(1, Math.min(ex.swaps.length, 2));
-    return 94 + swapCount * 66 + 22;
+    return 90 + swapCount * 68 + 16;
   });
   const bodyH =
     itemHeights.reduce((acc, h) => acc + h, 0) + Math.max(0, exercises.length - 1) * rowGap;
@@ -148,25 +142,14 @@ function renderCheatSheetCanvas(
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle top accent bar
-  ctx.fillStyle = palette.blue;
-  ctx.fillRect(0, 0, width, 10);
-
   const fontSans =
-    '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
+    '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
 
-  // Brand lockup + badge
-  const badgeText = "BUSYGYM CHEAT SHEET";
+  // Clean minimalist header strip (no top neon bar or pill eyebrow)
+  ctx.fillStyle = palette.secondary;
   ctx.font = `700 20px ${fontSans}`;
-  const badgeW = ctx.measureText(badgeText).width + 44;
-  ctx.fillStyle = palette.blueSoft;
-  roundRectPath(ctx, padX, 54, badgeW, 42, 21);
-  ctx.fill();
+  ctx.fillText("BUSYGYM  ·  BACKUP CHEAT SHEET", padX, 74);
 
-  ctx.fillStyle = palette.blue;
-  ctx.fillText(badgeText, padX + 22, 82);
-
-  // Unit & optional gym max pill on top-right
   const metaParts = [weightUnit.toUpperCase()];
   if (gymProfile.max_dumbbell_kg) {
     const capDisp =
@@ -175,29 +158,23 @@ function renderCheatSheetCanvas(
         : Math.round(gymProfile.max_dumbbell_kg * 2) / 2;
     metaParts.push(`DB MAX ${capDisp} ${weightUnit.toUpperCase()}/EA`);
   }
-  const metaText = metaParts.join(" · ");
+  const metaText = metaParts.join("  ·  ");
   ctx.font = `600 20px ${fontSans}`;
-  const metaW = ctx.measureText(metaText).width + 36;
-  ctx.fillStyle = palette.card;
-  roundRectPath(ctx, width - padX - metaW, 54, metaW, 42, 21);
-  ctx.fill();
-  ctx.strokeStyle = palette.border;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = palette.secondary;
-  ctx.fillText(metaText, width - padX - metaW + 18, 82);
+  const metaW = ctx.measureText(metaText).width;
+  ctx.fillStyle = palette.muted;
+  ctx.fillText(metaText, width - padX - metaW, 74);
 
   // Routine Title
   ctx.fillStyle = palette.text;
-  ctx.font = `800 50px ${fontSans}`;
-  ctx.fillText(truncateText(ctx, routine.title, innerW), padX, 160);
+  ctx.font = `800 48px ${fontSans}`;
+  ctx.fillText(truncateText(ctx, routine.title, innerW), padX, 144);
 
   ctx.fillStyle = palette.secondary;
-  ctx.font = `500 24px ${fontSans}`;
+  ctx.font = `500 23px ${fontSans}`;
   ctx.fillText(
-    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Backup lifts & weights for when equipment is taken`,
+    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Calibrated backup lifts for crowded sessions`,
     padX,
-    202,
+    186,
   );
 
   // Exercise Cards
@@ -207,69 +184,67 @@ function renderCheatSheetCanvas(
     const cardH = itemHeights[i];
 
     ctx.fillStyle = palette.card;
-    roundRectPath(ctx, padX, y, innerW, cardH, 26);
+    roundRectPath(ctx, padX, y, innerW, cardH, 22);
     ctx.fill();
     ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Primary exercise title
     ctx.fillStyle = palette.text;
-    ctx.font = `700 30px ${fontSans}`;
-    ctx.fillText(truncateText(ctx, ex.title, innerW - 220), padX + 30, y + 48);
+    ctx.font = `700 29px ${fontSans}`;
+    ctx.fillText(truncateText(ctx, ex.title, innerW - 200), padX + 32, y + 46);
 
     // Equipment subtitle
     ctx.fillStyle = palette.secondary;
-    ctx.font = `500 21px ${fontSans}`;
-    ctx.fillText(formatEquipment(ex.equipment), padX + 30, y + 78);
+    ctx.font = `500 20px ${fontSans}`;
+    ctx.fillText(formatEquipment(ex.equipment), padX + 32, y + 74);
 
-    // Target sets x reps pill
+    // Target sets x reps (plain clean tabular typography, no pill box)
     const targetLabel = `${ex.set_count} × ${ex.rep_range_label}`;
-    ctx.font = `700 22px ${fontSans}`;
-    const pillW = ctx.measureText(targetLabel).width + 32;
-    ctx.fillStyle = palette.inset;
-    roundRectPath(ctx, padX + innerW - 30 - pillW, y + 24, pillW, 42, 21);
-    ctx.fill();
-    ctx.fillStyle = palette.text;
-    ctx.fillText(targetLabel, padX + innerW - 30 - pillW + 16, y + 53);
+    ctx.font = `600 23px ${fontSans}`;
+    const targetW = ctx.measureText(targetLabel).width;
+    ctx.fillStyle = palette.secondary;
+    ctx.fillText(targetLabel, padX + innerW - 32 - targetW, y + 46);
 
-    // Divider
-    ctx.strokeStyle = palette.border;
+    // Hairline divider
+    ctx.strokeStyle = palette.divider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(padX + 28, y + 96);
-    ctx.lineTo(padX + innerW - 28, y + 96);
+    ctx.moveTo(padX + 32, y + 92);
+    ctx.lineTo(padX + innerW - 32, y + 92);
     ctx.stroke();
 
     const swapsToDraw = ex.swaps.slice(0, 2);
     if (swapsToDraw.length === 0) {
       ctx.fillStyle = palette.muted;
-      ctx.font = `500 22px ${fontSans}`;
-      ctx.fillText("No backup available for selected equipment", padX + 30, y + 140);
+      ctx.font = `500 21px ${fontSans}`;
+      ctx.fillText("No backup available for selected equipment", padX + 32, y + 138);
     } else {
-      let rowY = y + 114;
-      for (const swap of swapsToDraw) {
-        // Blue bullet dot
-        ctx.fillStyle = palette.blue;
-        ctx.beginPath();
-        ctx.arc(padX + 40, rowY + 18, 6, 0, Math.PI * 2);
-        ctx.fill();
-
+      let rowY = y + 108;
+      for (let sIdx = 0; sIdx < swapsToDraw.length; sIdx++) {
+        const swap = swapsToDraw[sIdx];
         const weightStr = `${formatSwapWeight(swap)} × ${swap.rep_range_label}`;
-        ctx.font = `700 26px ${fontSans}`;
+        ctx.font = `700 25px ${fontSans}`;
         const weightW = ctx.measureText(weightStr).width;
 
-        // Backup name
+        // Backup name (clean left alignment, no blue bullet dots)
         ctx.fillStyle = palette.text;
-        ctx.font = `600 25px ${fontSans}`;
+        ctx.font = `600 24px ${fontSans}`;
         ctx.fillText(
-          truncateText(ctx, swap.backup_title, innerW - weightW - 140),
-          padX + 60,
+          truncateText(ctx, swap.backup_title, innerW - weightW - 96),
+          padX + 32,
           rowY + 26,
         );
 
-        // Confidence / DB max badge line
-        const badgeText = swap.capped_at_max
+        // Equipment + confidence line
+        const eqText = `${formatEquipment(swap.backup_equipment)} · `;
+        ctx.font = `500 18px ${fontSans}`;
+        ctx.fillStyle = palette.secondary;
+        ctx.fillText(eqText, padX + 32, rowY + 52);
+        const eqW = ctx.measureText(eqText).width;
+
+        const confText = swap.capped_at_max
           ? `${swap.confidence_label} · DB max`
           : swap.confidence_label;
         ctx.font = `600 18px ${fontSans}`;
@@ -278,18 +253,23 @@ function renderCheatSheetCanvas(
           : swap.tier === "direct"
             ? palette.greenText
             : palette.secondary;
-        ctx.fillText(
-          `${formatEquipment(swap.backup_equipment)} · ${badgeText}`,
-          padX + 60,
-          rowY + 52,
-        );
+        ctx.fillText(confText, padX + 32 + eqW, rowY + 52);
 
-        // Weight right aligned
-        ctx.fillStyle = palette.blue;
-        ctx.font = `700 26px ${fontSans}`;
-        ctx.fillText(weightStr, padX + innerW - 30 - weightW, rowY + 34);
+        // Weight right aligned in crisp primary text
+        ctx.fillStyle = palette.text;
+        ctx.font = `700 25px ${fontSans}`;
+        ctx.fillText(weightStr, padX + innerW - 32 - weightW, rowY + 34);
 
-        rowY += 66;
+        if (sIdx < swapsToDraw.length - 1) {
+          ctx.strokeStyle = palette.divider;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padX + 32, rowY + 66);
+          ctx.lineTo(padX + innerW - 32, rowY + 66);
+          ctx.stroke();
+        }
+
+        rowY += 68;
       }
     }
 
@@ -298,31 +278,31 @@ function renderCheatSheetCanvas(
 
   if (format === "story" && routine.exercises.length > exercises.length) {
     ctx.fillStyle = palette.secondary;
-    ctx.font = `600 22px ${fontSans}`;
+    ctx.font = `500 21px ${fontSans}`;
     ctx.fillText(
       `+ ${routine.exercises.length - exercises.length} more exercise(s) in BusyGym`,
       padX,
-      y + 16,
+      y + 18,
     );
   }
 
   // Footer
-  const footerY = height - 52;
-  ctx.strokeStyle = palette.border;
+  const footerY = height - 48;
+  ctx.strokeStyle = palette.divider;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(padX, footerY - 36);
-  ctx.lineTo(width - padX, footerY - 36);
+  ctx.moveTo(padX, footerY - 34);
+  ctx.lineTo(width - padX, footerY - 34);
   ctx.stroke();
 
-  ctx.fillStyle = palette.secondary;
-  ctx.font = `500 22px ${fontSans}`;
-  ctx.fillText("Estimated from personal Hevy history", padX, footerY);
+  ctx.fillStyle = palette.muted;
+  ctx.font = `500 20px ${fontSans}`;
+  ctx.fillText("Calibrated from personal Hevy history", padX, footerY);
 
   const brandUrl = "busygym.harrys-lab.com";
-  ctx.font = `700 24px ${fontSans}`;
+  ctx.font = `600 21px ${fontSans}`;
   const urlW = ctx.measureText(brandUrl).width;
-  ctx.fillStyle = palette.blue;
+  ctx.fillStyle = palette.accent;
   ctx.fillText(brandUrl, width - padX - urlW, footerY);
 }
 
@@ -445,24 +425,24 @@ export function CheatSheetModal({
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--hevy-divider)] px-5 py-4">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--hevy-blue)]">
-              Shareable Cheat Sheet
-            </div>
             <h2 id="cheat-sheet-title" className="text-[16px] font-bold text-[var(--hevy-text)]">
               {routine.title}
             </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
+              Shareable backup cheat sheet
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full p-2 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+            className="rounded-lg p-1.5 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Format & Theme Controls */}
+        {/* Format & Theme Controls (Neutral elevated segmented switches) */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hevy-divider)] bg-[var(--hevy-inset)] px-5 py-3">
           <div className="inline-flex rounded-xl bg-[var(--hevy-subtle)] p-1">
             {(
@@ -477,7 +457,7 @@ export function CheatSheetModal({
                 onClick={() => setFormat(opt.id)}
                 className={`rounded-lg px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
                   format === opt.id
-                    ? "bg-[var(--hevy-blue)] text-white"
+                    ? "hevy-segment-active"
                     : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
                 }`}
               >
@@ -494,7 +474,7 @@ export function CheatSheetModal({
                 onClick={() => setCardTheme(t)}
                 className={`rounded-lg px-3 py-1 text-[12px] font-semibold capitalize transition cursor-pointer ${
                   cardTheme === t
-                    ? "bg-[var(--hevy-blue)] text-white"
+                    ? "hevy-segment-active"
                     : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
                 }`}
               >
@@ -516,13 +496,9 @@ export function CheatSheetModal({
           <button
             type="button"
             onClick={handleCopyText}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-subtle)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer"
           >
-            {copied ? (
-              <Check className="h-4 w-4 text-[var(--hevy-success-text)]" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
+            {copied && <Check className="h-3.5 w-3.5 text-[var(--hevy-success-text)]" />}
             {copied ? "Copied Text" : "Copy Text"}
           </button>
 
@@ -532,9 +508,9 @@ export function CheatSheetModal({
                 type="button"
                 onClick={handleSharePng}
                 disabled={sharing}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hevy-blue-soft-border)] bg-[var(--hevy-blue-soft)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-blue)] transition hover:opacity-90 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer disabled:opacity-50"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-3.5 w-3.5" />
                 {sharing ? "Sharing..." : "Share"}
               </button>
             )}

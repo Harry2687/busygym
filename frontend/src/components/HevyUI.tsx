@@ -1,4 +1,4 @@
-import { Activity, Cable, Cog, Dumbbell, Layers, Moon, Sun, User } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import type { ResolvedTheme } from "../theme";
 
 export function BrandMark({ className = "h-6 w-6" }: { className?: string }) {
@@ -36,7 +36,7 @@ export function UserAvatar({
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass =
-    size === "lg" ? "h-14 w-14 text-base" : size === "sm" ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm";
+    size === "lg" ? "h-12 w-12 text-sm" : size === "sm" ? "h-8 w-8 text-xs" : "h-9 w-9 text-xs";
 
   const initials =
     username
@@ -59,49 +59,9 @@ export function UserAvatar({
 
   return (
     <div
-      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-[var(--hevy-blue-soft)] font-semibold text-[var(--hevy-blue)] border border-[var(--hevy-blue-soft-border)]`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-[var(--hevy-subtle)] font-semibold text-[var(--hevy-text)] border border-[var(--hevy-border)]`}
     >
       {initials}
-    </div>
-  );
-}
-
-export function EquipmentAvatar({
-  equipment,
-  highlight = false,
-}: {
-  equipment: string;
-  highlight?: boolean;
-}) {
-  const iconClass = "h-4 w-4 stroke-[1.8]";
-
-  const renderIcon = () => {
-    switch (equipment) {
-      case "cable":
-        return <Cable className={iconClass} />;
-      case "machine":
-        return <Cog className={iconClass} />;
-      case "none":
-        return <User className={iconClass} />;
-      case "resistance_band":
-      case "suspension":
-        return <Activity className={iconClass} />;
-      case "plate":
-        return <Layers className={iconClass} />;
-      default:
-        return <Dumbbell className={iconClass} />;
-    }
-  };
-
-  return (
-    <div
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition ${
-        highlight
-          ? "border-[var(--hevy-blue-soft-border)] bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]"
-          : "border-[var(--hevy-border)] bg-[var(--hevy-subtle)] text-[var(--hevy-text-secondary)]"
-      }`}
-    >
-      {renderIcon()}
     </div>
   );
 }
@@ -120,11 +80,11 @@ export function ThemeToggleButton({
     <button
       type="button"
       onClick={onToggle}
-      title={isDark ? "Switch to Light Mode (Hevy Web)" : "Switch to Dark Mode (Hevy App)"}
+      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`inline-flex items-center justify-center rounded-full p-2 text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg p-2 text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer ${className}`}
     >
-      {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+      {isDark ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
     </button>
   );
 }

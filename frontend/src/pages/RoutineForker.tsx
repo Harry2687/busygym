@@ -1,15 +1,4 @@
-import {
-  AlertCircle,
-  ArrowLeftRight,
-  ArrowRight,
-  CheckCircle2,
-  Copy,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
-  UploadCloud,
-  Zap,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, RefreshCw, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   api,
@@ -19,7 +8,7 @@ import {
   formatEquipment,
   formatSwapWeight,
 } from "../api/client";
-import { EquipmentAvatar, HevyToggle } from "../components/HevyUI";
+import { HevyToggle } from "../components/HevyUI";
 
 interface RoutineForkerProps {
   data: DashboardResponse;
@@ -203,7 +192,7 @@ export function RoutineForker({
           auto_restore_on_workout: autoRestore,
         });
         setLastResult(
-          `Applied temporarily to "${res.applied_title}". Open Hevy and start your routine, then tap Restore Original when you're done.`,
+          `Applied temporarily to "${res.applied_title}". Start your routine in Hevy, then restore the original when done.`,
         );
         onRoutineAdapted?.();
         await onRefresh();
@@ -251,7 +240,7 @@ export function RoutineForker({
     return (
       <div className="hevy-card rounded-2xl p-10 text-center text-[13px] text-[var(--hevy-text-secondary)]">
         Create a routine in Hevy first to adapt around busy equipment, or use Quick Swap Lookup on
-        the Swap Notes tab for single exercises.
+        Swap Notes for single exercises.
       </div>
     );
   }
@@ -268,9 +257,9 @@ export function RoutineForker({
       : "Save as New Backup Routine";
 
   return (
-    <div className="space-y-4 pb-36 md:pb-8">
+    <div className="space-y-5 pb-36 md:pb-10">
       {/* Routine Selector Pills */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:mx-0 sm:px-0">
         {data.routines.map((r) => {
           const active = routineId === r.routine_id;
           const isTempSwapped = data.active_snapshots.some((s) => s.routine_id === r.routine_id);
@@ -279,105 +268,96 @@ export function RoutineForker({
               key={r.routine_id}
               type="button"
               onClick={() => onSelectRoutine(r.routine_id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition cursor-pointer ${
-                active
-                  ? "bg-[var(--hevy-blue)] text-white"
-                  : "border border-[var(--hevy-border)] bg-[var(--hevy-surface)] text-[var(--hevy-text)] hover:bg-[var(--hevy-subtle)]"
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition cursor-pointer ${
+                active ? "hevy-chip-active font-semibold" : "hevy-chip-idle"
               }`}
             >
-              {isTempSwapped && (
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${active ? "bg-white" : "bg-[var(--hevy-blue)]"}`}
-                />
-              )}
               {r.title}
+              {isTempSwapped && <span className="text-[11px] opacity-75">· Swapped</span>}
             </button>
           );
         })}
       </div>
 
-      {/* Mode Selector Card */}
-      <div className="hevy-card rounded-2xl p-5 space-y-4">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--hevy-subtle)] p-1">
-          <button
-            type="button"
-            onClick={() => setMode("copy")}
-            className={`rounded-lg px-3 py-2 text-[13px] font-semibold transition cursor-pointer ${
-              mode === "copy"
-                ? "bg-[var(--hevy-blue)] text-white"
-                : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
-            }`}
-          >
-            Save New Copy
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("temp")}
-            className={`rounded-lg px-3 py-2 text-[13px] font-semibold transition cursor-pointer ${
-              mode === "temp"
-                ? "bg-[var(--hevy-blue)] text-white"
-                : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
-            }`}
-          >
-            Temporary In-Place
-          </button>
-        </div>
+      {/* Mode Card (Flattened: single surface with hairline dividers, no nested boxes) */}
+      <div className="hevy-card overflow-hidden rounded-2xl">
+        <div className="p-5 space-y-3.5">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--hevy-subtle)] p-1">
+            <button
+              type="button"
+              onClick={() => setMode("copy")}
+              className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
+                mode === "copy"
+                  ? "hevy-segment-active"
+                  : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+              }`}
+            >
+              Save New Copy
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("temp")}
+              className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition cursor-pointer ${
+                mode === "temp"
+                  ? "hevy-segment-active"
+                  : "text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+              }`}
+            >
+              Temporary In-Place
+            </button>
+          </div>
 
-        {mode === "copy" ? (
-          <div className="space-y-2.5">
-            <div className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hevy-success-text)]" />
-              <span>
-                <strong className="font-semibold text-[var(--hevy-text)]">
-                  Recommended (non-destructive):
-                </strong>{" "}
-                Creates a separate backup routine inside a{" "}
-                <strong className="font-semibold text-[var(--hevy-text)]">BusyGym Backups</strong>{" "}
-                folder while leaving your original routine completely untouched.
-              </span>
+          {mode === "copy" ? (
+            <div className="space-y-2.5">
+              <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
+                Saves a separate backup routine in a{" "}
+                <span className="font-medium text-[var(--hevy-text)]">BusyGym Backups</span> folder
+                and leaves your original routine untouched.
+              </p>
+              {data.routine_limit_reached && (
+                <div className="flex items-start gap-2 rounded-xl border border-[var(--hevy-warn-border)] bg-[var(--hevy-warn-bg)] px-3.5 py-2.5 text-[12px] text-[var(--hevy-warn-text)]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Hevy Free caps at {data.free_routine_limit} routines ({data.stats.routine_count}
+                    /{data.free_routine_limit} used).{" "}
+                    <button
+                      type="button"
+                      onClick={() => setMode("temp")}
+                      className="font-semibold underline cursor-pointer"
+                    >
+                      Switch to Temporary In-Place
+                    </button>{" "}
+                    or continue with Hevy Pro.
+                  </span>
+                </div>
+              )}
             </div>
-            {data.routine_limit_reached && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--hevy-warn-border)] bg-[var(--hevy-warn-bg)] px-3.5 py-2.5 text-[12px] text-[var(--hevy-warn-text)]">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  Hevy Free accounts cap at {data.free_routine_limit} routines (
-                  {data.stats.routine_count}/{data.free_routine_limit} used). Switch to{" "}
+          ) : (
+            <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
+              Updates this routine in place using{" "}
+              <span className="font-medium text-[var(--hevy-text)]">no extra routine slots</span>{" "}
+              and saves a restorable snapshot of the original first.
+              {!data.routine_limit_reached && (
+                <>
+                  {" "}
+                  You have free slots—
                   <button
                     type="button"
-                    onClick={() => setMode("temp")}
-                    className="font-bold underline cursor-pointer"
+                    onClick={() => setMode("copy")}
+                    className="font-medium text-[var(--hevy-blue-text)] hover:underline cursor-pointer"
                   >
-                    Temporary In-Place
+                    Save New Copy
                   </button>{" "}
-                  to stay under the limit, or continue if you have Hevy Pro.
-                </span>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Updates your routine in place using{" "}
-              <strong className="font-semibold text-[var(--hevy-text)]">
-                no extra routine slots
-              </strong>{" "}
-              (built for Hevy Free at 4/4 routines). BusyGym saves a copy of your original routine
-              first so you can restore it in one tap or automatically after logging your workout.
+                  also works.
+                </>
+              )}
             </p>
-            {!data.routine_limit_reached && (
-              <div className="rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] px-3.5 py-2.5 text-[12px] text-[var(--hevy-text-secondary)]">
-                You still have routine slots available.{" "}
-                <button
-                  type="button"
-                  onClick={() => setMode("copy")}
-                  className="font-semibold text-[var(--hevy-blue)] hover:underline cursor-pointer"
-                >
-                  Save New Copy
-                </button>{" "}
-                leaves your original routine completely untouched.
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-3">
+          )}
+        </div>
+
+        {mode === "temp" && (
+          <div className="divide-y divide-[var(--hevy-divider)] border-t border-[var(--hevy-divider)]">
+            <div className="flex items-center justify-between gap-4 px-5 py-3.5">
               <span className="text-[13px] font-medium text-[var(--hevy-text)]">
                 Auto-restore original routine after logging workout
               </span>
@@ -387,16 +367,15 @@ export function RoutineForker({
                 ariaLabel="Auto-restore original routine after logging workout"
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3.5 py-2.5">
-              <span className="text-[12px] text-[var(--hevy-text-secondary)]">
-                Want an offline copy of your original routine before swapping?
+            <div className="flex items-center justify-between gap-3 px-5 py-3 text-[12.5px]">
+              <span className="text-[var(--hevy-text-secondary)]">
+                Save an offline copy of your original routine
               </span>
               <button
                 type="button"
                 onClick={handleCopyOriginalBackup}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--hevy-subtle)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+                className="shrink-0 font-semibold text-[var(--hevy-blue-text)] hover:underline cursor-pointer"
               >
-                <Copy className="h-3.5 w-3.5" />
                 Copy Original Backup
               </button>
             </div>
@@ -405,23 +384,23 @@ export function RoutineForker({
       </div>
 
       {/* Equipment Outage Controls */}
-      <div className="hevy-card rounded-2xl p-5 space-y-4">
-        <div>
+      <div className="hevy-card divide-y divide-[var(--hevy-divider)] overflow-hidden rounded-2xl">
+        <div className="p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[14px] font-bold text-[var(--hevy-text)]">
+            <div className="text-[14px] font-semibold text-[var(--hevy-text)]">
               What&apos;s unavailable today?
             </div>
             {(unavailable.length > 0 || swappedIds.length > 0 || keptIds.length > 0) && (
               <button
                 type="button"
                 onClick={() => applyPreset([])}
-                className="text-[12px] font-medium text-[var(--hevy-blue)] hover:underline cursor-pointer"
+                className="text-[12px] font-medium text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)] cursor-pointer"
               >
                 Clear filters
               </button>
             )}
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {Object.entries(data.outage_presets).map(([key, preset]) => {
               const active =
                 preset.unavailable.length === unavailable.length &&
@@ -431,10 +410,8 @@ export function RoutineForker({
                   key={key}
                   type="button"
                   onClick={() => applyPreset(preset.unavailable)}
-                  className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition cursor-pointer ${
-                    active
-                      ? "bg-[var(--hevy-blue)] text-white"
-                      : "bg-[var(--hevy-subtle)] text-[var(--hevy-text)] hover:bg-[var(--hevy-hover)]"
+                  className={`rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition cursor-pointer ${
+                    active ? "hevy-chip-active font-semibold" : "hevy-chip-idle"
                   }`}
                 >
                   {preset.label}
@@ -444,11 +421,11 @@ export function RoutineForker({
           </div>
         </div>
 
-        <div className="border-t border-[var(--hevy-divider)] pt-4">
-          <div className="text-[12px] font-medium text-[var(--hevy-text-secondary)]">
-            Exclude specific gear, or tap individual exercises below if only one station is taken
+        <div className="p-5 space-y-3">
+          <div className="text-[12.5px] text-[var(--hevy-text-secondary)]">
+            Block specific equipment, or toggle individual lifts below
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {data.all_equipment
               .filter((e) => e !== "none" && e !== "other")
               .map((eq) => {
@@ -458,10 +435,10 @@ export function RoutineForker({
                     key={eq}
                     type="button"
                     onClick={() => toggleEquipment(eq)}
-                    className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition cursor-pointer ${
+                    className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition cursor-pointer ${
                       blocked
                         ? "border-[var(--hevy-danger-border)] bg-[var(--hevy-danger-bg)] text-[var(--hevy-danger-text)]"
-                        : "border-[var(--hevy-border)] bg-[var(--hevy-inset)] text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+                        : "border-[var(--hevy-border)] bg-transparent text-[var(--hevy-text-secondary)] hover:border-[var(--hevy-border-strong)] hover:text-[var(--hevy-text)]"
                     }`}
                   >
                     {blocked ? `No ${formatEquipment(eq)}` : formatEquipment(eq)}
@@ -469,47 +446,47 @@ export function RoutineForker({
                 );
               })}
           </div>
-        </div>
 
-        <input
-          type="text"
-          value={customTitle}
-          onChange={(e) => setCustomTitle(e.target.value)}
-          placeholder={preview ? `Routine title: ${preview.title}` : "Optional routine title"}
-          className="w-full rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] px-3.5 py-2.5 text-[13px] text-[var(--hevy-text)] placeholder:text-[var(--hevy-text-muted)] focus:border-[var(--hevy-blue)] focus:outline-none"
-        />
+          <input
+            type="text"
+            value={customTitle}
+            onChange={(e) => setCustomTitle(e.target.value)}
+            placeholder={preview ? `Routine title: ${preview.title}` : "Optional routine title"}
+            className="mt-1 w-full rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-inset)] px-3.5 py-2 text-[13px] text-[var(--hevy-text)] placeholder:text-[var(--hevy-text-muted)] focus:border-[var(--hevy-blue)] focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Live Preview Card */}
       <div className="hevy-card overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--hevy-divider)] px-5 py-4">
           <div className="min-w-0">
-            <div className="truncate text-[16px] font-bold text-[var(--hevy-text)]">
+            <div className="truncate text-[15.5px] font-bold text-[var(--hevy-text)]">
               {preview ? preview.title : "Routine Preview"}
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
               {mode === "temp"
-                ? "Updates this routine in place; the original is saved so you can restore it"
-                : "Saves to Hevy folder BusyGym Backups"}
+                ? "Updates this routine in place (original saved)"
+                : "Saves to BusyGym Backups folder"}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2.5">
             {activeSnapshot && (
               <button
                 type="button"
                 onClick={handleRestore}
                 disabled={restoring}
-                className="inline-flex items-center gap-1 rounded-xl bg-[var(--hevy-blue-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--hevy-blue)] transition hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--hevy-border-strong)] px-2.5 py-1 text-[12px] font-medium text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3 w-3" />
                 {restoring ? "Restoring..." : "Restore"}
               </button>
             )}
             {loadingPreview ? (
-              <RefreshCw className="h-4 w-4 animate-spin text-[var(--hevy-text-secondary)]" />
+              <RefreshCw className="h-4 w-4 animate-spin text-[var(--hevy-text-muted)]" />
             ) : (
               preview && (
-                <span className="rounded-full bg-[var(--hevy-blue-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--hevy-blue)] tabular-nums">
+                <span className="text-[12.5px] font-semibold text-[var(--hevy-blue-text)] tabular-nums">
                   {preview.replaced_count} swapped
                 </span>
               )
@@ -523,44 +500,41 @@ export function RoutineForker({
               <div
                 key={`${item.original_template_id}-${item.final_template_id}`}
                 className={`px-5 py-3.5 space-y-2.5 ${
-                  item.replaced ? "bg-[var(--hevy-blue-soft)]/40" : ""
+                  item.replaced ? "bg-[var(--hevy-blue-soft)]/30" : ""
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <EquipmentAvatar equipment={item.final_equipment} highlight={item.replaced} />
-                    <div className="min-w-0">
-                      {item.replaced ? (
-                        <>
-                          <div className="flex items-center gap-1.5 text-[12px] text-[var(--hevy-text-secondary)]">
-                            <span className="truncate line-through">{item.original_title}</span>
-                            <ArrowRight className="h-3 w-3 shrink-0 text-[var(--hevy-blue)]" />
-                          </div>
-                          <div className="mt-0.5 truncate text-[14px] font-semibold text-[var(--hevy-text)]">
-                            {item.final_title}
-                          </div>
-                          <div className="text-[12px] text-[var(--hevy-text-secondary)]">
-                            {formatEquipment(item.final_equipment)}
-                            {item.swap ? ` · ${item.swap.confidence_label}` : ""}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="truncate text-[14px] font-medium text-[var(--hevy-text)]">
-                            {item.final_title}
-                          </div>
-                          <div className="text-[12px] text-[var(--hevy-success-text)]">
-                            Kept original · {formatEquipment(item.original_equipment)}
-                          </div>
-                        </>
-                      )}
-                    </div>
+                  <div className="min-w-0">
+                    {item.replaced ? (
+                      <>
+                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--hevy-text-muted)]">
+                          <span className="truncate line-through">{item.original_title}</span>
+                          <ArrowRight className="h-3 w-3 shrink-0 text-[var(--hevy-blue-text)]" />
+                        </div>
+                        <div className="mt-0.5 truncate text-[14px] font-semibold text-[var(--hevy-text)]">
+                          {item.final_title}
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
+                          {formatEquipment(item.final_equipment)}
+                          {item.swap ? ` · ${item.swap.confidence_label}` : ""}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="truncate text-[14px] font-medium text-[var(--hevy-text)]">
+                          {item.final_title}
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
+                          Kept · {formatEquipment(item.original_equipment)}
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-3">
                     {item.swap && (
                       <div className="text-right tabular-nums">
-                        <div className="text-[14px] font-bold text-[var(--hevy-blue)]">
+                        <div className="text-[14px] font-semibold text-[var(--hevy-text)]">
                           {formatSwapWeight(item.swap)}
                         </div>
                         <div className="text-[12px] text-[var(--hevy-text-secondary)]">
@@ -571,23 +545,20 @@ export function RoutineForker({
                     <button
                       type="button"
                       onClick={() => toggleSingleExercise(item)}
-                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[12px] font-semibold transition cursor-pointer ${
+                      className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition cursor-pointer ${
                         item.replaced
-                          ? "border-[var(--hevy-border)] bg-[var(--hevy-surface)] text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
-                          : "border-[var(--hevy-blue-soft-border)] bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)] hover:opacity-90"
+                          ? "border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] text-[var(--hevy-text-secondary)] hover:text-[var(--hevy-text)]"
+                          : "border-[var(--hevy-border-strong)] bg-transparent text-[var(--hevy-text)] hover:bg-[var(--hevy-subtle)]"
                       }`}
                     >
-                      <ArrowLeftRight className="h-3 w-3" />
                       {item.replaced ? "Keep" : "Swap"}
                     </button>
                   </div>
                 </div>
 
                 {item.replaced && item.alternatives.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pl-[54px]">
-                    <span className="text-[11px] font-medium text-[var(--hevy-text-secondary)]">
-                      Or use:
-                    </span>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11.5px]">
+                    <span className="text-[var(--hevy-text-muted)]">Or:</span>
                     {item.alternatives.slice(0, 3).map((alt) => (
                       <button
                         key={alt.backup_template_id}
@@ -595,10 +566,10 @@ export function RoutineForker({
                         onClick={() =>
                           selectBackupForExercise(item.original_template_id, alt.backup_template_id)
                         }
-                        className="rounded-full border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--hevy-text)] transition hover:border-[var(--hevy-blue-soft-border)] hover:text-[var(--hevy-blue)] cursor-pointer"
+                        className="rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-2.5 py-1 text-[var(--hevy-text-secondary)] transition hover:border-[var(--hevy-border-strong)] hover:text-[var(--hevy-text)] cursor-pointer"
                       >
                         {alt.backup_title}{" "}
-                        <span className="font-semibold text-[var(--hevy-blue)] tabular-nums">
+                        <span className="font-medium text-[var(--hevy-text)] tabular-nums">
                           {formatSwapWeight(alt)}
                         </span>
                       </button>
@@ -612,35 +583,33 @@ export function RoutineForker({
       </div>
 
       {lastResult && (
-        <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--hevy-success-bg)] px-4 py-3 text-[13px] font-medium text-[var(--hevy-success-text)]">
+        <div className="flex items-start gap-2.5 rounded-xl bg-[var(--hevy-success-bg)] px-4 py-3 text-[13px] font-medium text-[var(--hevy-success-text)]">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{lastResult}</span>
         </div>
       )}
 
-      {/* Desktop CTA */}
+      {/* Desktop Primary CTA */}
       <div className="hidden justify-end md:flex">
         <button
           type="button"
           onClick={handleApply}
           disabled={submitting || !hasChanges}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--hevy-blue)] px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
+          className="rounded-xl bg-[var(--hevy-blue)] px-5 py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
         >
-          {mode === "temp" ? <Zap className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}
           {ctaLabel}
         </button>
       </div>
 
-      {/* Mobile Floating Pill CTA */}
+      {/* Mobile Docked CTA */}
       {hasChanges && (
         <div className="fixed inset-x-0 bottom-cta-safe z-30 flex justify-center px-4 md:hidden pointer-events-none">
           <button
             type="button"
             onClick={handleApply}
             disabled={submitting}
-            className="pointer-events-auto inline-flex items-center justify-center gap-2 rounded-full bg-[var(--hevy-blue)] px-5 py-3 text-[13px] font-semibold text-white shadow-lg transition active:scale-[0.98] cursor-pointer disabled:opacity-50"
+            className="pointer-events-auto inline-flex items-center justify-center rounded-full bg-[var(--hevy-blue)] px-5 py-2.5 text-[13px] font-semibold text-white shadow-lg transition active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
-            {mode === "temp" ? <Zap className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}
             {ctaLabel}
           </button>
         </div>

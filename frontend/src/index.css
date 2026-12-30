@@ -2,66 +2,68 @@
 
 :root {
   color-scheme: light;
-  --hevy-canvas: #f7f8fa;
+  --hevy-canvas: #f6f7f9;
   --hevy-surface: #ffffff;
   --hevy-surface-raised: #ffffff;
-  --hevy-subtle: #f1f2f5;
-  --hevy-hover: #e7e9ee;
-  --hevy-inset: #f6f7f9;
-  --hevy-border: #e8eaee;
-  --hevy-divider: #f0f1f4;
-  --hevy-text: #141517;
-  --hevy-text-secondary: #6e7480;
-  --hevy-text-muted: #989ea8;
-  --hevy-blue: #1d82f5;
-  --hevy-blue-hover: #1473e0;
-  --hevy-blue-soft: #eef6ff;
-  --hevy-blue-soft-border: #cfe5ff;
-  --hevy-success-bg: #ecfdf3;
+  --hevy-subtle: #eff1f5;
+  --hevy-hover: #e4e7ee;
+  --hevy-inset: #f8f9fb;
+  --hevy-border: rgba(17, 24, 39, 0.08);
+  --hevy-border-strong: rgba(17, 24, 39, 0.14);
+  --hevy-divider: rgba(17, 24, 39, 0.06);
+  --hevy-text: #111317;
+  --hevy-text-secondary: #5f6673;
+  --hevy-text-muted: #8c93a1;
+  --hevy-blue: #1677f0;
+  --hevy-blue-hover: #1066d6;
+  --hevy-blue-soft: rgba(22, 119, 240, 0.09);
+  --hevy-blue-soft-border: rgba(22, 119, 240, 0.32);
+  --hevy-blue-text: #1162c9;
+  --hevy-success-bg: rgba(16, 185, 129, 0.1);
   --hevy-success-text: #067647;
-  --hevy-danger-bg: #fef2f2;
-  --hevy-danger-border: #fecaca;
-  --hevy-danger-text: #dc2626;
-  --hevy-warn-bg: #fffbeb;
-  --hevy-warn-border: #fde68a;
+  --hevy-danger-bg: rgba(220, 38, 38, 0.08);
+  --hevy-danger-border: rgba(220, 38, 38, 0.28);
+  --hevy-danger-text: #c81e1e;
+  --hevy-warn-bg: rgba(217, 119, 6, 0.1);
+  --hevy-warn-border: rgba(217, 119, 6, 0.28);
   --hevy-warn-text: #b45309;
-  --hevy-glass-bg: rgba(255, 255, 255, 0.88);
-  --hevy-glass-border: rgba(20, 21, 23, 0.08);
-  --hevy-glass-active: rgba(29, 130, 245, 0.1);
-  --hevy-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.03);
-  --hevy-shadow-float: 0 10px 28px rgba(16, 24, 40, 0.14);
+  --hevy-nav-bg: rgba(255, 255, 255, 0.92);
+  --hevy-shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --hevy-shadow-segment: 0 1px 2px rgba(17, 24, 39, 0.08);
+  --hevy-shadow-float: 0 8px 24px rgba(17, 24, 39, 0.12);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --hevy-canvas: #000000;
-  --hevy-surface: #1c1c1e;
-  --hevy-surface-raised: #242426;
-  --hevy-subtle: #2c2c2e;
-  --hevy-hover: #363639;
-  --hevy-inset: #121214;
-  --hevy-border: #2c2c2e;
-  --hevy-divider: #262629;
-  --hevy-text: #ffffff;
-  --hevy-text-secondary: #8e8e93;
-  --hevy-text-muted: #636366;
+  --hevy-canvas: #09090b;
+  --hevy-surface: #131316;
+  --hevy-surface-raised: #1e1e23;
+  --hevy-subtle: #1c1c21;
+  --hevy-hover: #26262c;
+  --hevy-inset: #0e0e11;
+  --hevy-border: rgba(255, 255, 255, 0.08);
+  --hevy-border-strong: rgba(255, 255, 255, 0.15);
+  --hevy-divider: rgba(255, 255, 255, 0.07);
+  --hevy-text: #fafafa;
+  --hevy-text-secondary: #9898a3;
+  --hevy-text-muted: #686873;
   --hevy-blue: #0a84ff;
-  --hevy-blue-hover: #2b95ff;
-  --hevy-blue-soft: rgba(10, 132, 255, 0.16);
-  --hevy-blue-soft-border: rgba(10, 132, 255, 0.34);
-  --hevy-success-bg: rgba(48, 209, 88, 0.15);
+  --hevy-blue-hover: #2994ff;
+  --hevy-blue-soft: rgba(10, 132, 255, 0.13);
+  --hevy-blue-soft-border: rgba(10, 132, 255, 0.38);
+  --hevy-blue-text: #60b0ff;
+  --hevy-success-bg: rgba(48, 209, 88, 0.12);
   --hevy-success-text: #32d74b;
-  --hevy-danger-bg: rgba(255, 69, 58, 0.15);
-  --hevy-danger-border: rgba(255, 69, 58, 0.35);
+  --hevy-danger-bg: rgba(255, 69, 58, 0.12);
+  --hevy-danger-border: rgba(255, 69, 58, 0.34);
   --hevy-danger-text: #ff6961;
-  --hevy-warn-bg: rgba(255, 214, 10, 0.13);
-  --hevy-warn-border: rgba(255, 214, 10, 0.3);
+  --hevy-warn-bg: rgba(255, 214, 10, 0.12);
+  --hevy-warn-border: rgba(255, 214, 10, 0.28);
   --hevy-warn-text: #ffd60a;
-  --hevy-glass-bg: rgba(28, 28, 30, 0.84);
-  --hevy-glass-border: rgba(255, 255, 255, 0.12);
-  --hevy-glass-active: rgba(255, 255, 255, 0.1);
+  --hevy-nav-bg: rgba(19, 19, 22, 0.9);
   --hevy-shadow-card: none;
-  --hevy-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.65);
+  --hevy-shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --hevy-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 @layer base {
@@ -70,13 +72,20 @@
     background-color: var(--hevy-canvas);
     color: var(--hevy-text);
     font-family:
-      -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
     -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
   }
 
   ::selection {
     background-color: var(--hevy-blue-soft);
-    color: var(--hevy-blue);
+    color: var(--hevy-blue-text);
   }
 }
 
@@ -86,10 +95,32 @@
   box-shadow: var(--hevy-shadow-card);
 }
 
-.hevy-glass-nav {
-  background-color: var(--hevy-glass-bg);
-  border: 1px solid var(--hevy-glass-border);
-  box-shadow: var(--hevy-shadow-float);
+.hevy-segment-active {
+  background-color: var(--hevy-surface-raised);
+  color: var(--hevy-text);
+  box-shadow: var(--hevy-shadow-segment);
+}
+
+.hevy-chip-active {
+  background-color: var(--hevy-blue-soft);
+  border-color: var(--hevy-blue-soft-border);
+  color: var(--hevy-blue-text);
+}
+
+.hevy-chip-idle {
+  background-color: var(--hevy-subtle);
+  border-color: transparent;
+  color: var(--hevy-text-secondary);
+}
+
+.hevy-chip-idle:hover {
+  color: var(--hevy-text);
+  background-color: var(--hevy-hover);
+}
+
+.hevy-bottom-bar {
+  background-color: var(--hevy-nav-bg);
+  border-top: 1px solid var(--hevy-border);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
@@ -115,16 +146,12 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.bottom-nav-safe {
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-}
-
 .bottom-cta-safe {
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 
 .top-toast-safe {
-  top: calc(4.5rem + env(safe-area-inset-top, 0px));
+  top: calc(4.25rem + env(safe-area-inset-top, 0px));
 }
 
 @media (min-width: 640px) {
@@ -142,7 +169,7 @@
     left: 0;
     right: 0;
     height: env(safe-area-inset-top, 0px);
-    background-color: #141517;
+    background-color: #111317;
     z-index: 60;
     pointer-events: none;
   }

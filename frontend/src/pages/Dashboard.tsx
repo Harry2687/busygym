@@ -1,20 +1,7 @@
-import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Pin,
-  RotateCcw,
-  Share2,
-  SlidersHorizontal,
-  StickyNote,
-  UploadCloud,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Pin, RotateCcw, UploadCloud, X } from "lucide-react";
 import { useState } from "react";
 import {
   api,
-  type CalibratedSwap,
   type DashboardResponse,
   formatEquipment,
   formatSwapWeight,
@@ -23,7 +10,6 @@ import {
   type RoutineExerciseItem,
 } from "../api/client";
 import { CheatSheetModal } from "../components/CheatSheetModal";
-import { EquipmentAvatar } from "../components/HevyUI";
 import { QuickSwapPanel } from "../components/QuickSwapPanel";
 import type { ResolvedTheme } from "../theme";
 
@@ -36,23 +22,12 @@ interface DashboardProps {
   selectedRoutineId: string;
   onSelectRoutine: (id: string) => void;
   searchQuery: string;
+  onClearSearch: () => void;
   onRefresh: () => Promise<void>;
   onOpenHowItWorks: () => void;
   onInspectSwap?: () => void;
   onNoteSynced?: () => void;
   onToast: (msg: string, tone?: "success" | "error") => void;
-}
-
-function tierBadgeClass(tier: CalibratedSwap["tier"]): string {
-  switch (tier) {
-    case "direct":
-      return "bg-[var(--hevy-success-bg)] text-[var(--hevy-success-text)]";
-    case "estimated":
-    case "custom":
-      return "bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]";
-    default:
-      return "bg-[var(--hevy-subtle)] text-[var(--hevy-text-secondary)]";
-  }
 }
 
 function formatPrimaryLastLogged(
@@ -76,6 +51,7 @@ export function Dashboard({
   selectedRoutineId,
   onSelectRoutine,
   searchQuery,
+  onClearSearch,
   onRefresh,
   onOpenHowItWorks,
   onInspectSwap,
@@ -199,55 +175,45 @@ export function Dashboard({
     }
   }
 
-  return (
-    <div className="space-y-4 pb-36 md:pb-8">
-      {/* Routine Pill Strip (Hevy iOS Duration/Volume/Reps pill style) */}
-      {data.routines.length > 0 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
-          {data.routines.map((r) => {
-            const active = activeRoutine?.routine_id === r.routine_id;
-            return (
-              <button
-                key={r.routine_id}
-                type="button"
-                onClick={() => onSelectRoutine(r.routine_id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition cursor-pointer ${
-                  active
-                    ? "bg-[var(--hevy-blue)] text-white"
-                    : "border border-[var(--hevy-border)] bg-[var(--hevy-surface)] text-[var(--hevy-text)] hover:bg-[var(--hevy-subtle)]"
-                }`}
-              >
-                {r.title}
-              </button>
-            );
-          })}
-        </div>
-      )}
+  const syncSummary =
+    changedDiffs.length > 0
+      ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready`
+      : "All pinned notes synced";
 
-      {/* Desktop Sync & Cheat Sheet Callout Bar */}
-      <div className="hevy-card hidden items-center justify-between gap-4 rounded-2xl px-5 py-3.5 md:flex">
+  return (
+    <div className="space-y-5 pb-36 md:pb-10">
+      {/* Unified Desktop Header & Action Bar (eliminates separate Sync callout card) */}
+      <div className="hidden items-start justify-between gap-4 md:flex">
         <div className="min-w-0">
-          <div className="flex items-center gap-2.5 text-[13px] font-semibold text-[var(--hevy-text)]">
-            <span>
-              {changedDiffs.length > 0
-                ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready for Hevy`
-                : "All pinned notes are synced"}
-            </span>
+          <h1 className="text-[24px] font-bold tracking-tight text-[var(--hevy-text)]">
+            Swap Notes
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-[var(--hevy-text-secondary)]">
+            <span>{syncSummary}</span>
+            <span className="text-[var(--hevy-text-muted)]">·</span>
             <button
               type="button"
               onClick={onOpenHowItWorks}
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--hevy-blue)] hover:underline cursor-pointer"
+              className="text-[var(--hevy-text-secondary)] underline decoration-[var(--hevy-border-strong)] underline-offset-4 transition hover:text-[var(--hevy-text)] cursor-pointer"
             >
-              <BookOpen className="h-3.5 w-3.5" />
-              How it works
+              How weights are estimated
             </button>
-          </div>
-          <div className="text-[12px] text-[var(--hevy-text-secondary)]">
-            Click any backup to see how the weight was estimated, adjust it, or export a shareable
-            cheat sheet.
+            {searchQuery && (
+              <>
+                <span className="text-[var(--hevy-text-muted)]">·</span>
+                <button
+                  type="button"
+                  onClick={onClearSearch}
+                  className="font-medium text-[var(--hevy-blue-text)] hover:underline cursor-pointer"
+                >
+                  Clear &ldquo;{searchQuery}&rdquo;
+                </button>
+              </>
+            )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+
+        <div className="flex shrink-0 items-center gap-2 pt-0.5">
           {activeRoutine && (
             <button
               type="button"
@@ -255,9 +221,8 @@ export function Dashboard({
                 onInspectSwap?.();
                 setCheatSheetOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-subtle)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+              className="rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3.5 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer"
             >
-              <Share2 className="h-4 w-4 text-[var(--hevy-blue)]" />
               Cheat Sheet
             </button>
           )}
@@ -265,9 +230,8 @@ export function Dashboard({
             type="button"
             onClick={openSyncModal}
             disabled={changedDiffs.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
           >
-            <UploadCloud className="h-4 w-4" />
             {changedDiffs.length > 0
               ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"}`
               : "Synced"}
@@ -275,29 +239,51 @@ export function Dashboard({
         </div>
       </div>
 
-      {/* Mobile Cheat Sheet & How It Works Strip */}
-      {activeRoutine && (
-        <div className="flex items-center justify-between gap-2 md:hidden">
-          <button
-            type="button"
-            onClick={() => {
-              onInspectSwap?.();
-              setCheatSheetOpen(true);
-            }}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--hevy-text)] transition active:scale-[0.99] cursor-pointer"
-          >
-            <Share2 className="h-4 w-4 text-[var(--hevy-blue)]" />
-            Share / Export Cheat Sheet
-          </button>
+      {/* Mobile Compact Status & Actions Strip */}
+      <div className="flex items-center justify-between gap-2 md:hidden">
+        <span className="text-[13px] text-[var(--hevy-text-secondary)]">{syncSummary}</span>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onOpenHowItWorks}
-            title="How weight estimates work"
-            aria-label="How weight estimates work"
-            className="inline-flex items-center justify-center rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3 py-2.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] cursor-pointer"
+            className="rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-text)] cursor-pointer"
           >
-            <BookOpen className="h-4 w-4 text-[var(--hevy-blue)]" />
+            How it works
           </button>
+          {activeRoutine && (
+            <button
+              type="button"
+              aria-label="Share / Export Cheat Sheet"
+              onClick={() => {
+                onInspectSwap?.();
+                setCheatSheetOpen(true);
+              }}
+              className="rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--hevy-text)] transition active:scale-[0.99] cursor-pointer"
+            >
+              Cheat Sheet
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Routine Selector Pills (Restrained outlined active state, never solid neon blue) */}
+      {data.routines.length > 0 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:mx-0 sm:px-0">
+          {data.routines.map((r) => {
+            const active = activeRoutine?.routine_id === r.routine_id;
+            return (
+              <button
+                key={r.routine_id}
+                type="button"
+                onClick={() => onSelectRoutine(r.routine_id)}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition cursor-pointer ${
+                  active ? "hevy-chip-active font-semibold" : "hevy-chip-idle"
+                }`}
+              >
+                {r.title}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -308,8 +294,8 @@ export function Dashboard({
               No saved Hevy routines yet
             </p>
             <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
-              You can still look up backup exercises below, or create a routine in Hevy and tap Sync
-              to fill in Pinned Notes.
+              Look up backup exercises below, or create a routine in Hevy and refresh to sync Pinned
+              Notes.
             </p>
           </div>
           <QuickSwapPanel defaultOpen onToast={onToast} />
@@ -320,8 +306,8 @@ export function Dashboard({
             <p className="text-[14px] font-semibold text-[var(--hevy-text)]">
               No routine exercises matching &ldquo;{searchQuery}&rdquo;
             </p>
-            <p className="mt-1 text-[12px] text-[var(--hevy-text-secondary)]">
-              Try switching routines, clearing your filter, or searching the full catalog below.
+            <p className="mt-1 text-[12.5px] text-[var(--hevy-text-secondary)]">
+              Try switching routines, clearing your filter, or looking up any exercise below.
             </p>
           </div>
           <QuickSwapPanel defaultOpen onToast={onToast} />
@@ -330,7 +316,7 @@ export function Dashboard({
         <>
           <QuickSwapPanel onToast={onToast} />
           {activeRoutine && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {visibleExercises.map((ex) => (
                 <ExerciseCard
                   key={`${activeRoutine.routine_id}-${ex.exercise_template_id}`}
@@ -365,13 +351,13 @@ export function Dashboard({
         </>
       )}
 
-      {/* Mobile Floating Sync CTA (sits cleanly above floating pill nav) */}
+      {/* Mobile Docked Sync CTA (cleanly sits above grounded bottom tab bar) */}
       {changedDiffs.length > 0 && (
         <div className="fixed inset-x-0 bottom-cta-safe z-30 flex justify-center px-4 md:hidden pointer-events-none">
           <button
             type="button"
             onClick={openSyncModal}
-            className="pointer-events-auto inline-flex items-center justify-center gap-2 rounded-full bg-[var(--hevy-blue)] px-5 py-3 text-[13px] font-semibold text-white shadow-lg transition active:scale-[0.98] cursor-pointer"
+            className="pointer-events-auto inline-flex items-center justify-center gap-2 rounded-full bg-[var(--hevy-blue)] px-5 py-2.5 text-[13px] font-semibold text-white shadow-lg transition active:scale-[0.98] cursor-pointer"
           >
             <UploadCloud className="h-4 w-4" />
             Review &amp; Sync {changedDiffs.length} Note{changedDiffs.length === 1 ? "" : "s"}
@@ -381,44 +367,50 @@ export function Dashboard({
 
       {/* Single Exercise Note Preview Sheet */}
       {previewNoteDiff && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs p-0 sm:items-center sm:p-4">
-          <div className="hevy-card w-full max-w-lg rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:rounded-2xl sm:pb-5">
-            <div className="flex items-center justify-between gap-2">
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+          <button
+            type="button"
+            aria-label="Close preview backdrop"
+            onClick={() => setPreviewNoteDiff(null)}
+            className="fixed inset-0 cursor-default bg-black/60 backdrop-blur-xs"
+          />
+          <div className="hevy-card relative z-10 w-full max-w-lg rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:rounded-2xl sm:pb-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[12px] font-semibold text-[var(--hevy-blue)]">
-                  Hevy Pinned Note
-                </div>
                 <h3 className="text-[16px] font-bold text-[var(--hevy-text)]">
                   {previewNoteDiff.exercise_title}
                 </h3>
+                <p className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
+                  Hevy Pinned Note preview
+                  {previewNoteDiff.user_note_preserved ? " · Personal note preserved" : ""}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewNoteDiff(null)}
                 aria-label="Close preview"
-                className="rounded-full p-2 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+                className="rounded-lg p-1.5 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-4 space-y-3">
+
+            <div className="mt-4 overflow-hidden rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)]">
               {previewNoteDiff.before && (
-                <div className="rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-3.5">
-                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--hevy-text-secondary)]">
-                    Current Note
+                <div className="border-b border-[var(--hevy-divider)] px-4 py-3">
+                  <div className="mb-1 text-[11px] font-medium text-[var(--hevy-text-muted)]">
+                    Current note
                   </div>
                   <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-[var(--hevy-text-secondary)]">
                     {previewNoteDiff.before}
                   </pre>
                 </div>
               )}
-              <div className="rounded-xl border border-[var(--hevy-blue-soft-border)] bg-[var(--hevy-blue-soft)] p-3.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--hevy-blue)]">
-                    After Sync
-                  </span>
+              <div className="px-4 py-3.5">
+                <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-[var(--hevy-text-muted)]">After sync</span>
                   {previewNoteDiff.user_note_preserved && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--hevy-success-text)]">
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--hevy-success-text)]">
                       <Check className="h-3.5 w-3.5" />
                       Personal note kept
                     </span>
@@ -496,15 +488,27 @@ function ExerciseCard({
 }: ExerciseCardProps) {
   const hasOverrides =
     ex.excluded_ids.length > 0 || ex.swaps.some((s) => s.is_pinned || s.tier === "custom");
+  const notePending = ex.note_diff.action !== "unchanged";
 
   return (
     <article className="hevy-card overflow-hidden rounded-2xl">
-      {/* Primary Exercise Header & Hevy Key-Over-Value Stat Row */}
-      <div className="px-5 pb-4 pt-4">
+      {/* Primary Exercise Header */}
+      <div className="px-5 py-4">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[16px] font-bold tracking-tight text-[var(--hevy-text)]">
-            {ex.title}
-          </h2>
+          <div className="min-w-0">
+            <h2 className="text-[15.5px] font-bold tracking-tight text-[var(--hevy-text)]">
+              {ex.title}
+            </h2>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[var(--hevy-text-secondary)] tabular-nums">
+              <span>{formatEquipment(ex.equipment)}</span>
+              <span className="text-[var(--hevy-text-muted)]">·</span>
+              <span>
+                {ex.set_count} sets × {ex.rep_range_label}
+              </span>
+              <span className="text-[var(--hevy-text-muted)]">·</span>
+              <span>Last {formatPrimaryLastLogged(ex.primary_last_logged, weightUnit)}</span>
+            </div>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             {hasOverrides && (
@@ -522,41 +526,19 @@ function ExerciseCard({
               type="button"
               onClick={onOpenNotePreview}
               title="Preview Hevy pinned note"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--hevy-subtle)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+              className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition cursor-pointer ${
+                notePending
+                  ? "border-[var(--hevy-border-strong)] bg-[var(--hevy-subtle)] text-[var(--hevy-text)] hover:bg-[var(--hevy-hover)]"
+                  : "border-transparent text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)]"
+              }`}
             >
-              <StickyNote className="h-3.5 w-3.5 text-[var(--hevy-blue)]" />
               Note
-              {ex.note_diff.action !== "unchanged" && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--hevy-blue)]" />
-              )}
             </button>
-          </div>
-        </div>
-
-        {/* Hevy Signature Metadata Strip (mirrors Duration / Volume / Records) */}
-        <div className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
-          <div>
-            <div className="text-[11px] text-[var(--hevy-text-secondary)]">Equipment</div>
-            <div className="mt-0.5 text-[14px] font-medium text-[var(--hevy-text)]">
-              {formatEquipment(ex.equipment)}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] text-[var(--hevy-text-secondary)]">Target</div>
-            <div className="mt-0.5 text-[14px] font-medium text-[var(--hevy-text)] tabular-nums">
-              {ex.set_count} sets × {ex.rep_range_label}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] text-[var(--hevy-text-secondary)]">Last Logged</div>
-            <div className="mt-0.5 text-[14px] font-medium text-[var(--hevy-text)] tabular-nums">
-              {formatPrimaryLastLogged(ex.primary_last_logged, weightUnit)}
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Backup Exercise Rows (Hevy Feed Exercise List Style) */}
+      {/* Backup Exercise Rows (Clean typography, no Lucide icon circles or badge clutter) */}
       <div className="divide-y divide-[var(--hevy-divider)] border-t border-[var(--hevy-divider)]">
         {ex.swaps.map((swap) => {
           const rowKey = `${ex.exercise_template_id}:${swap.backup_template_id}`;
@@ -569,38 +551,43 @@ function ExerciseCard({
                 onClick={() => onToggleSwap(rowKey, swap.display_weight)}
                 className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-[var(--hevy-inset)] cursor-pointer"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <EquipmentAvatar equipment={swap.backup_equipment} highlight={swap.is_pinned} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      {swap.is_pinned && (
-                        <Pin className="h-3.5 w-3.5 shrink-0 text-[var(--hevy-blue)]" />
-                      )}
-                      <span className="truncate text-[14px] font-medium text-[var(--hevy-text)]">
-                        {swap.backup_title}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-                      <span className="text-[var(--hevy-text-secondary)]">
-                        {formatEquipment(swap.backup_equipment)}
-                      </span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${tierBadgeClass(swap.tier)}`}
-                      >
-                        {swap.confidence_label}
-                      </span>
-                      {swap.capped_at_max && (
-                        <span className="rounded-md bg-[var(--hevy-warn-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--hevy-warn-text)]">
-                          DB max
-                        </span>
-                      )}
-                    </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    {swap.is_pinned && (
+                      <Pin className="h-3.5 w-3.5 shrink-0 text-[var(--hevy-blue-text)]" />
+                    )}
+                    <span className="truncate text-[14px] font-medium text-[var(--hevy-text)]">
+                      {swap.backup_title}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
+                    <span className="text-[var(--hevy-text-secondary)]">
+                      {formatEquipment(swap.backup_equipment)}
+                    </span>
+                    <span className="text-[var(--hevy-text-muted)]">·</span>
+                    <span
+                      className={
+                        swap.tier === "direct"
+                          ? "font-medium text-[var(--hevy-success-text)]"
+                          : swap.tier === "custom"
+                            ? "font-medium text-[var(--hevy-blue-text)]"
+                            : "text-[var(--hevy-text-secondary)]"
+                      }
+                    >
+                      {swap.confidence_label}
+                    </span>
+                    {swap.capped_at_max && (
+                      <>
+                        <span className="text-[var(--hevy-text-muted)]">·</span>
+                        <span className="font-medium text-[var(--hevy-warn-text)]">DB max</span>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2.5">
+                <div className="flex shrink-0 items-center gap-3">
                   <div className="text-right tabular-nums">
-                    <div className="text-[14px] font-bold text-[var(--hevy-blue)]">
+                    <div className="text-[14px] font-semibold text-[var(--hevy-text)]">
                       {formatSwapWeight(swap)}
                     </div>
                     <div className="text-[12px] text-[var(--hevy-text-secondary)]">
@@ -617,13 +604,12 @@ function ExerciseCard({
 
               {expanded && (
                 <div className="border-t border-[var(--hevy-divider)] bg-[var(--hevy-inset)] px-5 py-3.5 space-y-3">
-                  <p className="text-[12px] leading-relaxed text-[var(--hevy-text-secondary)]">
+                  <p className="text-[12.5px] leading-relaxed text-[var(--hevy-text-secondary)]">
                     {swap.explanation}
                   </p>
 
                   <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--hevy-text-muted)]" />
                       <input
                         type="number"
                         inputMode="decimal"
@@ -631,7 +617,8 @@ function ExerciseCard({
                         value={weightInput}
                         onChange={(e) => onWeightInputChange(e.target.value)}
                         placeholder={weightUnit}
-                        className="w-20 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-2.5 py-1.5 text-[13px] font-mono text-[var(--hevy-text)] focus:border-[var(--hevy-blue)] focus:outline-none"
+                        aria-label={`Custom weight in ${weightUnit}`}
+                        className="w-20 rounded-lg border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-2.5 py-1.5 text-[13px] font-mono text-[var(--hevy-text)] focus:border-[var(--hevy-blue)] focus:outline-none"
                       />
                       <span className="text-[12px] text-[var(--hevy-text-secondary)]">
                         {weightUnit}
@@ -643,7 +630,7 @@ function ExerciseCard({
                           onSaveWeight(ex.exercise_template_id, swap.backup_template_id)
                         }
                         disabled={busyKey !== null}
-                        className="rounded-xl bg-[var(--hevy-blue)] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
+                        className="rounded-lg bg-[var(--hevy-blue)] px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
                       >
                         Save
                       </button>
@@ -655,10 +642,9 @@ function ExerciseCard({
                         onOverride(ex.exercise_template_id, swap.backup_template_id, "exclude")
                       }
                       disabled={busyKey !== null}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--hevy-text-secondary)] transition hover:border-[var(--hevy-danger-border)] hover:text-[var(--hevy-danger-text)] cursor-pointer"
+                      className="text-[12px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-danger-text)] cursor-pointer"
                     >
-                      <X className="h-3.5 w-3.5" />
-                      Swap Out
+                      Swap out
                     </button>
                   </div>
                 </div>
@@ -668,13 +654,13 @@ function ExerciseCard({
         })}
       </div>
 
-      {/* Expandable Alternatives Footer (Mirrors "See 2 more exercises") */}
+      {/* Expandable Alternatives Footer */}
       {ex.alternatives.length > 0 && (
-        <div className="border-t border-[var(--hevy-divider)] px-5 py-3">
+        <div className="border-t border-[var(--hevy-divider)]">
           <button
             type="button"
             onClick={onToggleAlts}
-            className="flex w-full items-center justify-between text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-text)] cursor-pointer"
+            className="flex w-full items-center justify-between px-5 py-3 text-[12.5px] font-medium text-[var(--hevy-text-secondary)] transition hover:text-[var(--hevy-text)] cursor-pointer"
           >
             <span>
               {showAlts
@@ -682,31 +668,25 @@ function ExerciseCard({
                 : `See ${ex.alternatives.length} more backup${ex.alternatives.length === 1 ? "" : "s"}`}
             </span>
             {showAlts ? (
-              <ChevronUp className="h-4 w-4 text-[var(--hevy-text-muted)]" />
+              <ChevronUp className="h-3.5 w-3.5 text-[var(--hevy-text-muted)]" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-[var(--hevy-text-muted)]" />
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--hevy-text-muted)]" />
             )}
           </button>
 
           {showAlts && (
-            <div className="mt-3 space-y-2.5">
+            <div className="divide-y divide-[var(--hevy-divider)] border-t border-[var(--hevy-divider)] bg-[var(--hevy-inset)]">
               {ex.alternatives.map((alt) => (
                 <div
                   key={alt.backup_template_id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 px-5 py-2.5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <EquipmentAvatar equipment={alt.backup_equipment} />
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium text-[var(--hevy-text)]">
-                        {alt.backup_title}
-                      </div>
-                      <div className="text-[12px] text-[var(--hevy-text-secondary)]">
-                        {formatEquipment(alt.backup_equipment)} ·{" "}
-                        <span className="font-medium text-[var(--hevy-text)] tabular-nums">
-                          {formatSwapWeight(alt)}
-                        </span>
-                      </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-medium text-[var(--hevy-text)]">
+                      {alt.backup_title}
+                    </div>
+                    <div className="text-[12px] text-[var(--hevy-text-secondary)] tabular-nums">
+                      {formatEquipment(alt.backup_equipment)} · {formatSwapWeight(alt)}
                     </div>
                   </div>
                   <button
@@ -715,7 +695,7 @@ function ExerciseCard({
                       onOverride(ex.exercise_template_id, alt.backup_template_id, "pin")
                     }
                     disabled={busyKey !== null}
-                    className="shrink-0 px-2 py-1 text-[13px] font-semibold text-[var(--hevy-blue)] transition hover:underline cursor-pointer disabled:opacity-50"
+                    className="shrink-0 text-[12.5px] font-semibold text-[var(--hevy-blue-text)] transition hover:underline cursor-pointer disabled:opacity-50"
                   >
                     Use
                   </button>
@@ -797,35 +777,41 @@ function SyncDiffModal({
   const chosenCount = Object.values(selected).filter(Boolean).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="hevy-card flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <button
+        type="button"
+        aria-label="Close modal backdrop"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default bg-black/60 backdrop-blur-xs"
+      />
+      <div className="hevy-card relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-[var(--hevy-divider)] px-5 py-4">
           <div>
             <h2 className="text-[16px] font-bold text-[var(--hevy-text)]">
               Sync to Hevy Pinned Notes
             </h2>
             <p className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
-              Your existing notes won&apos;t be changed.
+              Your existing personal notes won&apos;t be changed.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-full p-2 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+            className="rounded-lg p-1.5 text-[var(--hevy-text-secondary)] hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 divide-y divide-[var(--hevy-divider)] overflow-y-auto">
           {diffs.map((d) => {
             const diffLines = d.before ? computeLineDiff(d.before, d.after) : null;
 
             return (
               <label
                 key={d.exercise_template_id}
-                className="block rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-3.5 cursor-pointer"
+                className="block px-5 py-4 transition hover:bg-[var(--hevy-inset)]/60 cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -839,13 +825,13 @@ function SyncDiffModal({
                       {d.exercise_title}
                     </span>
                   </div>
-                  <span className="shrink-0 rounded-md bg-[var(--hevy-blue-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--hevy-blue)]">
+                  <span className="shrink-0 text-[11px] font-medium capitalize text-[var(--hevy-text-muted)]">
                     {d.action}
                   </span>
                 </div>
 
                 {diffLines ? (
-                  <div className="mt-2.5 overflow-hidden rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] py-1.5 font-mono text-[11px] leading-relaxed">
+                  <div className="mt-2.5 overflow-hidden rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] py-1.5 font-mono text-[11.5px] leading-relaxed">
                     {diffLines.map((line) => (
                       <div
                         key={line.id}
@@ -865,7 +851,7 @@ function SyncDiffModal({
                     ))}
                   </div>
                 ) : (
-                  <pre className="mt-2.5 whitespace-pre-wrap break-words rounded-lg border border-[var(--hevy-border)] bg-[var(--hevy-surface)] p-3 font-mono text-[11px] leading-relaxed text-[var(--hevy-text)]">
+                  <pre className="mt-2.5 whitespace-pre-wrap break-words rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--hevy-text)]">
                     {d.after}
                   </pre>
                 )}
@@ -875,14 +861,14 @@ function SyncDiffModal({
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[var(--hevy-divider)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5">
-          <span className="text-[12px] text-[var(--hevy-text-secondary)]">
+          <span className="text-[12px] text-[var(--hevy-text-muted)]">
             {isDemo ? "Demo sandbox" : "Writes directly to Hevy"}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl bg-[var(--hevy-subtle)] px-4 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-hover)] cursor-pointer"
+              className="rounded-xl border border-[var(--hevy-border-strong)] bg-[var(--hevy-surface)] px-4 py-2 text-[13px] font-semibold text-[var(--hevy-text)] transition hover:bg-[var(--hevy-subtle)] cursor-pointer"
             >
               Cancel
             </button>
@@ -890,9 +876,8 @@ function SyncDiffModal({
               type="button"
               onClick={onConfirm}
               disabled={syncing || chosenCount === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
+              className="rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:opacity-50"
             >
-              <UploadCloud className="h-4 w-4" />
               {syncing ? "Syncing..." : `Sync ${chosenCount}`}
             </button>
           </div>
