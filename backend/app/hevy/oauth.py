@@ -8,7 +8,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from sqlmodel import Session
+from sqlalchemy import func
+from sqlmodel import Session, col, select
 
 from app.config import Settings, get_settings
 from app.db.models import DEFAULT_EQUIPMENT, OAuthToken, User, utcnow
@@ -40,7 +41,7 @@ def read_session_user_id(request: Request, settings: Settings | None = None) -> 
     try:
         data = _serializer(cfg).loads(raw, max_age=SESSION_MAX_AGE)
         return data.get("user_id")
-    except (BadSignature, SignatureExpired):
+    except BadSignature, SignatureExpired:
         return None
 
 
@@ -126,6 +127,7 @@ async def oauth_callback(
         return RedirectResponse(url=f"{settings.frontend_url}/?error=missing_user_id")
 
     user = session.get(User, user_id)
+    is_new_user = user is None
     if not user:
         user = User(
             id=user_id,
@@ -161,6 +163,17 @@ async def oauth_callback(
         token.updated_at = utcnow()
     session.add(token)
     session.commit()
+
+    if is_new_user:
+        total_users = session.exec(
+            select(func.count()).select_from(User).where(col(User.is_demo).is_(False))
+        ).one()
+        logger.info(
+            "NEW_HEVY_USER_SIGNUP user_id=%s username=%s total_users=%d",
+            user.id,
+            user.username,
+            total_users,
+        )
 
     try:
         await sync_user_account(session, user_id, full=user.last_synced_at is None)

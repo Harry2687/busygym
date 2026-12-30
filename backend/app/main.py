@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -31,7 +32,17 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+def _configure_app_logging() -> None:
+    app_logger = logging.getLogger("app")
+    if not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
+        app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+
+
 def create_app() -> FastAPI:
+    _configure_app_logging()
     settings = get_settings()
     app = FastAPI(title="BusyGym for Hevy", version=settings.app_version, lifespan=lifespan)
     app.add_middleware(SecurityMiddleware)

@@ -290,3 +290,67 @@ def test_cloud_tasks_enqueue_and_oidc_internal_worker(monkeypatch):
             assert ok.status_code == 200
     finally:
         get_settings.cache_clear()
+
+
+def test_oauth_callback_logs_new_user_signup_once(monkeypatch, caplog):
+    monkeypatch.setenv("HEVY_CLIENT_ID", "cid_123")
+    monkeypatch.setenv("HEVY_CLIENT_SECRET", "csec_123")
+    get_settings.cache_clear()
+
+    class _FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "user_id": "hevy_u_new_1",
+                "username": "lifter_test",
+                "access_token": "acc_1",
+                "refresh_token": "ref_1",
+                "expires_in": 3600,
+            }
+
+    class _FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return _FakeResp()
+
+    async def _fake_sync(_session, _user_id, full=False):
+        return None
+
+    monkeypatch.setattr("app.hevy.oauth.httpx.AsyncClient", _FakeAsyncClient)
+    monkeypatch.setattr("app.hevy.oauth.sync_user_account", _fake_sync)
+
+    try:
+        app = create_app()
+        with TestClient(app) as client:
+            client.cookies.set("busygym_oauth_state", "state_abc")
+            with caplog.at_level("INFO", logger="app.hevy.oauth"):
+                r1 = client.get(
+                    "/auth/callback?code=code1&state=state_abc",
+                    follow_redirects=False,
+                )
+            assert r1.status_code == 307
+            signup_logs = [m for m in caplog.messages if "NEW_HEVY_USER_SIGNUP" in m]
+            assert len(signup_logs) == 1
+            assert "username=lifter_test" in signup_logs[0]
+            assert "total_users=1" in signup_logs[0]
+
+            caplog.clear()
+            client.cookies.set("busygym_oauth_state", "state_def")
+            with caplog.at_level("INFO", logger="app.hevy.oauth"):
+                r2 = client.get(
+                    "/auth/callback?code=code2&state=state_def",
+                    follow_redirects=False,
+                )
+            assert r2.status_code == 307
+            assert not [m for m in caplog.messages if "NEW_HEVY_USER_SIGNUP" in m]
+    finally:
+        get_settings.cache_clear()
