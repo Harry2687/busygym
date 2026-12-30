@@ -1,15 +1,15 @@
+from __future__ import annotations
+
 import asyncio
 import hashlib
 import hmac
 import json
 import logging
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from google.auth.transport import requests as google_requests
-from google.cloud import tasks_v2
-from google.oauth2 import id_token
 from pydantic import BaseModel
 from sqlmodel import Session
 
@@ -18,6 +18,9 @@ from app.config import Settings, get_settings
 from app.db.models import User, WebhookEventLog
 from app.db.session import engine, get_session
 from app.hevy.sync import sync_single_workout
+
+if TYPE_CHECKING:
+    from google.cloud import tasks_v2
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
@@ -33,6 +36,8 @@ class WebhookTaskPayload(BaseModel):
 
 @lru_cache(maxsize=1)
 def _get_tasks_client() -> tasks_v2.CloudTasksClient:
+    from google.cloud import tasks_v2
+
     return tasks_v2.CloudTasksClient()
 
 
@@ -44,6 +49,9 @@ def verify_hevy_signature(raw_body: bytes, signature_header: str | None, secret:
 
 
 def verify_cloud_tasks_oidc_token(bearer_token: str, settings: Settings) -> dict:
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token
+
     claims = id_token.verify_oauth2_token(
         bearer_token,
         google_requests.Request(),
@@ -62,6 +70,8 @@ def _enqueue_cloud_task_sync(
     payload: WebhookTaskPayload,
     settings: Settings,
 ) -> str:
+    from google.cloud import tasks_v2
+
     client = _get_tasks_client()
     parent = client.queue_path(
         settings.gcp_project_id.strip(),

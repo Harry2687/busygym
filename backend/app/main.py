@@ -15,9 +15,19 @@ from app.hevy.oauth import router as auth_router
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
 
+class ImmutableStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    init_db()
+    settings = get_settings()
+    if not settings.is_production or settings.resolved_database_url.startswith("sqlite"):
+        init_db()
     yield
 
 
@@ -42,7 +52,7 @@ def create_app() -> FastAPI:
     if FRONTEND_DIST.exists():
         assets_dir = FRONTEND_DIST / "assets"
         if assets_dir.exists():
-            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+            app.mount("/assets", ImmutableStaticFiles(directory=assets_dir), name="assets")
 
         dist_root = FRONTEND_DIST.resolve()
 
@@ -50,8 +60,8 @@ def create_app() -> FastAPI:
         def serve_spa(full_path: str):
             candidate = (dist_root / full_path).resolve()
             if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
-                return FileResponse(candidate)
-            return FileResponse(dist_root / "index.html")
+                return FileResponse(candidate, headers={"Cache-Control": "public, max-age=3600"})
+            return FileResponse(dist_root / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 
