@@ -229,7 +229,8 @@ export function Dashboard({
             </button>
           </div>
           <div className="text-[12px] text-[var(--hevy-text-secondary)]">
-            Click any backup row to inspect calibration math, edit target weight, or swap exercises.
+            Click any backup to see how the weight was estimated, adjust it, or pick another
+            exercise.
           </div>
         </div>
         <button
@@ -252,8 +253,8 @@ export function Dashboard({
               No saved Hevy routines yet
             </p>
             <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
-              You can still look up calibrated swaps for any exercise below, or create a routine in
-              Hevy and tap Sync to auto-fill Pinned Notes.
+              You can still look up backup exercises below, or create a routine in Hevy and tap Sync
+              to fill in Pinned Notes.
             </p>
           </div>
           <QuickSwapPanel defaultOpen onToast={onToast} />
@@ -731,7 +732,7 @@ function SyncDiffModal({
               Sync to Hevy Pinned Notes
             </h2>
             <p className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
-              Your existing personal notes are preserved verbatim.
+              Your existing notes won&apos;t be changed.
             </p>
           </div>
           <button

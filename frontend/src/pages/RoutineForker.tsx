@@ -162,7 +162,7 @@ export function RoutineForker({
           auto_restore_on_workout: autoRestore,
         });
         setLastResult(
-          `Applied temporarily to "${res.applied_title}". Open Hevy and start your routine — tap Restore Original when done.`,
+          `Applied temporarily to "${res.applied_title}". Open Hevy and start your routine, then tap Restore Original when you're done.`,
         );
         await onRefresh();
         onToast(
@@ -283,12 +283,12 @@ export function RoutineForker({
         {mode === "temp" ? (
           <div className="space-y-3">
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Swaps your routine inside Hevy using{" "}
+              Updates your routine in place using{" "}
               <strong className="font-semibold text-[var(--hevy-text)]">
-                0 extra routine slots
+                no extra routine slots
               </strong>{" "}
-              (works on Free accounts at 4/4 routines). Start your normal routine in Hevy with
-              calibrated weights pre-filled, then restore after.
+              (works on Hevy Free at 4/4 routines). Start your routine in Hevy as usual, then
+              restore the original afterward.
             </p>
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-3">
               <span className="text-[13px] font-medium text-[var(--hevy-text)]">
@@ -407,7 +407,7 @@ export function RoutineForker({
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
               {mode === "temp"
-                ? "Updates this routine in-place; original safely snapshotted"
+                ? "Updates this routine in place; the original is saved so you can restore it"
                 : "Saves to Hevy folder BusyGym Backups"}
             </div>
           </div>

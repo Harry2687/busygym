@@ -107,7 +107,7 @@ export function QuickSwapPanel({ defaultOpen = false, onToast }: QuickSwapPanelP
               Quick Swap Any Exercise
             </div>
             <div className="truncate text-[12px] text-[var(--hevy-text-secondary)]">
-              Station taken on an ad-hoc lift? Search your Hevy catalog for instant backups.
+              Search any exercise in Hevy for backup suggestions.
             </div>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function QuickSwapPanel({ defaultOpen = false, onToast }: QuickSwapPanelP
           <div>
             <h2 className="text-[15px] font-bold text-[var(--hevy-text)]">Quick Swap Lookup</h2>
             <p className="text-[12px] text-[var(--hevy-text-secondary)]">
-              Pick any exercise to get calibrated backups right now — no saved routine needed.
+              Look up backup exercises and weights for any lift, even if it isn&apos;t in a routine.
             </p>
           </div>
         </div>
@@ -213,7 +213,7 @@ export function QuickSwapPanel({ defaultOpen = false, onToast }: QuickSwapPanelP
       {loadingLookup && (
         <div className="flex items-center gap-2 py-3 text-[12px] text-[var(--hevy-text-secondary)]">
           <RefreshCw className="h-3.5 w-3.5 animate-spin text-[var(--hevy-blue)]" />
-          Calculating calibrated backups...
+          Finding backups...
         </div>
       )}
 

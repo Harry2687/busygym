@@ -228,9 +228,9 @@ export function App() {
 
   const pageSubtitle =
     tab === "swaps"
-      ? "Auto-synced into your Hevy notes for unexpected mid-workout bottlenecks."
+      ? "Backup exercises and weights synced to your Hevy Pinned Notes."
       : tab === "forker"
-        ? "Rework a routine before you start when equipment is packed or unavailable."
+        ? "Swap out unavailable equipment before you start a workout."
         : null;
 
   const showRightRail = tab === "swaps" || tab === "forker";
@@ -497,8 +497,8 @@ export function App() {
                         Temporary swap active: {snap.original_title}
                       </div>
                       <div className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
-                        Train in Hevy with calibrated backups pre-filled, then restore when
-                        finished.
+                        Start your workout in Hevy with the swapped exercises, then restore the
+                        original when you&apos;re done.
                       </div>
                     </div>
                     <button

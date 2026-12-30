@@ -26,29 +26,29 @@ export function Landing({
   return (
     <div className="flex min-h-screen flex-col bg-[var(--hevy-canvas)] text-[var(--hevy-text)]">
       <header className="border-b border-[var(--hevy-border)] bg-[var(--hevy-surface)] pt-safe">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="h-6 w-6 text-[var(--hevy-text)]" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3.5 sm:px-6">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <BrandMark className="h-6 w-6 shrink-0 text-[var(--hevy-text)]" />
             <span className="text-[17px] font-extrabold tracking-[0.04em] text-[var(--hevy-text)]">
               BUSYGYM
             </span>
-            <span className="rounded-full bg-[var(--hevy-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--hevy-text-secondary)]">
+            <span className="hidden whitespace-nowrap rounded-full bg-[var(--hevy-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--hevy-text-secondary)] sm:inline-flex">
               for Hevy
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ThemeToggleButton resolved={resolvedTheme} onToggle={onToggleTheme} />
             <button
               type="button"
               onClick={onOpenHowItWorks}
-              className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+              className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer sm:px-2.5"
             >
               How it works
             </button>
             <button
               type="button"
               onClick={onOpenPrivacy}
-              className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer"
+              className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-[var(--hevy-text-secondary)] transition hover:bg-[var(--hevy-subtle)] hover:text-[var(--hevy-text)] cursor-pointer sm:px-2.5"
             >
               Privacy
             </button>
@@ -66,17 +66,14 @@ export function Landing({
 
         <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--hevy-blue-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--hevy-blue)]">
-              Companion for Hevy · No Pro Required
-            </div>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-[var(--hevy-text)] sm:text-[40px] leading-[1.12]">
+            <h1 className="text-3xl font-bold tracking-tight text-[var(--hevy-text)] sm:text-[40px] leading-[1.12]">
               Never lose a set to a crowded gym.
             </h1>
             <p className="mt-4 text-[15px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              BusyGym calculates backup exercises and working weights from your Hevy history, then
-              writes them straight into your native{" "}
-              <strong className="font-semibold text-[var(--hevy-text)]">Pinned Notes</strong>—ready
-              the moment a rack or cable is taken.
+              BusyGym finds backup exercises and working weights from your Hevy history and adds
+              them to your{" "}
+              <strong className="font-semibold text-[var(--hevy-text)]">Pinned Notes</strong> for
+              when equipment is taken.
             </p>
 
             <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
@@ -221,8 +218,8 @@ export function Landing({
             </div>
             <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Swap Notes</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Auto-synced into your Hevy Pinned Notes for unexpected mid-workout bottlenecks,
-              keeping your own cues intact.
+              Adds backup exercises and weights to your Hevy Pinned Notes without touching your own
+              notes.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">
@@ -231,8 +228,8 @@ export function Landing({
             </div>
             <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Adapt Routine</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Racks full or hotel gym? Rework a routine before you start in-place or as a copy, with
-              1-tap restore.
+              Swap out unavailable equipment before you start, either temporarily in place or as a
+              separate copy.
             </p>
           </div>
           <div className="hevy-card rounded-2xl p-5">
@@ -241,8 +238,8 @@ export function Landing({
             </div>
             <h2 className="mt-3.5 text-[15px] font-bold text-[var(--hevy-text)]">Your Data Only</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Calibrated strictly from your own Hevy history. Zero cross-user pooling or AI
-              training.
+              Uses only your own Hevy workout history. Never shared across users or used to train
+              AI.
             </p>
           </div>
         </section>

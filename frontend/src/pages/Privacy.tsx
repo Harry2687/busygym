@@ -40,7 +40,7 @@ export function Privacy({ onBack }: PrivacyProps) {
               <strong className="font-semibold text-[var(--hevy-text)]">
                 Workouts (read-workout):
               </strong>{" "}
-              Cached solely to calibrate your backup weights. BusyGym never edits logged workouts.
+              Cached solely to estimate your backup weights. BusyGym never edits logged workouts.
             </li>
             <li>
               <strong className="font-semibold text-[var(--hevy-text)]">

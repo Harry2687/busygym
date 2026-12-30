@@ -33,14 +33,9 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--hevy-blue-soft)] text-[var(--hevy-blue)]">
               <BookOpen className="h-4 w-4" />
             </div>
-            <div>
-              <h2 id="how-it-works-title" className="text-[16px] font-bold text-[var(--hevy-text)]">
-                How BusyGym Calibrates Swaps
-              </h2>
-              <p className="text-[12px] text-[var(--hevy-text-secondary)]">
-                Deterministic math from your own Hevy log — zero LLM guesswork.
-              </p>
-            </div>
+            <h2 id="how-it-works-title" className="text-[16px] font-bold text-[var(--hevy-text)]">
+              How BusyGym Estimates Weights
+            </h2>
           </div>
           <button
             type="button"
@@ -56,36 +51,35 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
           <section className="rounded-2xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--hevy-success-text)]">
               <Calculator className="h-4 w-4" />
-              1. Tier 1 — Direct History (Highest Confidence)
+              1. Direct History
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
               If you have logged the backup exercise within the last 180 days, BusyGym calculates a
               time-decayed Epley estimated 1RM (90-day half-life, warm-up sets excluded) and
-              projects it to your routine&apos;s exact working rep range.
+              projects it to your routine&apos;s working rep range.
             </p>
           </section>
 
           <section className="rounded-2xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--hevy-blue)]">
               <Sliders className="h-4 w-4" />
-              2. Tier 2 — Biomechanical Transfer (Never-Logged Backups)
+              2. Estimated from Similar Lifts
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Never logged a backup? BusyGym transfers strength from your primary lift (or another
-              logged exercise in the same movement pattern) using pattern-specific equipment ratios
-              (e.g. barbell press to dumbbell press at 0.80x) plus a conservative 6% familiarity
-              buffer so your first set stays safe.
+              If you haven&apos;t logged a backup before, BusyGym estimates a starting weight from
+              your primary lift (or another logged exercise in the same movement pattern) using
+              equipment ratios (for example, barbell to dumbbell press at 0.80x) minus a 6% buffer.
             </p>
           </section>
 
           <section className="rounded-2xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--hevy-text)]">
               <Dumbbell className="h-4 w-4 text-[var(--hevy-blue)]" />
-              3. Real Gym Increments &amp; Hevy Conventions
+              3. Gym Weight Increments
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Every recommendation snaps to loadable gym steps: 2.5 kg / 5 lb barbell jumps, 5 kg
-              heavy cable/machine stacks, and 4 kg bilateral dumbbell totals (2 kg per hand) — shown
+              Every suggestion rounds to real gym increments: 2.5 kg / 5 lb barbell jumps, 5 kg
+              heavy cable/machine stacks, and 4 kg bilateral dumbbell totals (2 kg per hand), shown
               as{" "}
               <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
                 ~64 kg (32/ea)
@@ -97,20 +91,16 @@ export function HowItWorksModal({ onClose }: HowItWorksModalProps) {
           <section className="rounded-2xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--hevy-text)]">
               <ShieldCheck className="h-4 w-4 text-[var(--hevy-success-text)]" />
-              4. Non-Destructive Writes &amp; 1-Tap Undo
+              4. Safe Note Updates &amp; Restore
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Swap Notes only touch text inside{" "}
+              Swap Notes only edit text inside{" "}
               <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
                 --- BusyGym Swaps ---
               </span>{" "}
-              markers, keeping your personal cues intact. Adapt Routine snapshots your workout first
-              in Temporary In-Place mode (0 extra routine slots, Free-tier safe) and restores in 1
-              tap or automatically after a{" "}
-              <span className="font-mono text-[12px] font-semibold text-[var(--hevy-text)]">
-                workout.created
-              </span>{" "}
-              webhook.
+              markers, keeping your personal notes intact. Temporary In-Place mode saves a copy of
+              your original routine first (using no extra routine slots on Hevy Free) and restores
+              in one tap or automatically after you log the workout.
             </p>
           </section>
         </div>

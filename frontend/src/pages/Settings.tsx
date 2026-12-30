@@ -144,9 +144,6 @@ export function Settings({
       {/* Appearance Card */}
       <div className="hevy-card rounded-2xl p-5">
         <div className="text-[14px] font-bold text-[var(--hevy-text)]">Appearance</div>
-        <p className="mt-0.5 text-[12px] text-[var(--hevy-text-secondary)]">
-          Switch between Hevy Web Light and Hevy App OLED Dark.
-        </p>
         <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--hevy-subtle)] p-1">
           {appearanceOptions.map((opt) => {
             const Icon = opt.icon;
@@ -249,8 +246,7 @@ export function Settings({
               Auto-update swaps after workouts
             </div>
             <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Recalculates backup weights when Hevy sends a{" "}
-              <span className="font-mono">workout.created</span> webhook.
+              Automatically refreshes backup weights after you log a workout in Hevy.
             </p>
           </div>
           <HevyToggle
@@ -299,7 +295,7 @@ export function Settings({
         >
           <span className="inline-flex items-center gap-3">
             <BookOpen className="h-[18px] w-[18px] text-[var(--hevy-blue)]" />
-            How Calibration Works
+            How Weight Estimates Work
           </span>
           <ChevronRight className="h-4 w-4 text-[var(--hevy-text-muted)]" />
         </button>
