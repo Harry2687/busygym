@@ -1,6 +1,6 @@
 [project]
 name = "busygym-backend"
-version = "0.2.4"
+version = "0.2.5"
 description = "BusyGym — strength-calibrated exercise swap companion for Hevy"
 requires-python = ">=3.11"
 dependencies = [
