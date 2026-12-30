@@ -64,7 +64,7 @@ def _positive_float(val: Any) -> float | None:
         f = float(val)
     except TypeError, ValueError:
         return None
-    return round(f, 2) if f > 0 else None
+    return round(f, 4) if f > 0 else None
 
 
 def get_user_gym_profile(user: User) -> GymEquipmentProfile:

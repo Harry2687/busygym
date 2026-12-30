@@ -764,3 +764,37 @@ def test_gym_equipment_profile_custom_increments_and_dumbbell_cap():
 
     block = format_swap_block([capped_swap])
     assert "(logged, DB max)" in block
+
+    # Verify lbs max dumbbell ceilings (including legacy 2-decimal kg values) do not floor down a full step.
+    for hand_lbs, stored_kg in [(35.0, 15.88), (45.0, 20.41), (45.0, 20.4117), (65.0, 29.48)]:
+        lbs_profile = GymEquipmentProfile(max_dumbbell_kg=stored_kg, step_unit="lbs")
+        heavy_perf = build_performance_map(
+            [
+                {
+                    "workout_id": "w_heavy",
+                    "start_time": now - timedelta(days=2),
+                    "exercises": [
+                        {
+                            "exercise_template_id": "db_bench",
+                            "sets": [{"type": "normal", "weight_kg": 80.0, "reps": 8}],
+                        }
+                    ],
+                }
+            ],
+            now=now,
+        )
+        capped_lbs = calibrate_swap(
+            by_id["bb_bench"],
+            by_id["db_bench"],
+            perf_map=heavy_perf,
+            catalog_by_id=by_id,
+            target_reps_lo=8,
+            target_reps_hi=8,
+            rep_range_label="8",
+            unit="lbs",
+            score=90.0,
+            reasons=["Same pattern"],
+            gym_profile=lbs_profile,
+        )
+        assert capped_lbs.capped_at_max is True
+        assert capped_lbs.display_weight == hand_lbs * 2.0

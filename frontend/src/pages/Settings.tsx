@@ -144,7 +144,7 @@ export function Settings({
         return;
       }
       maxDumbbellKg =
-        unit === "lbs" ? Number((parsed / KG_TO_LBS).toFixed(2)) : Number(parsed.toFixed(2));
+        unit === "lbs" ? Number((parsed / KG_TO_LBS).toFixed(4)) : Number(parsed.toFixed(2));
       if (maxDumbbellKg > 200) {
         onToast("Max dumbbell weight per hand looks too high", "error");
         return;
@@ -458,7 +458,8 @@ export function Settings({
               Auto-update swaps after workouts
             </div>
             <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--hevy-text-secondary)]">
-              Automatically refreshes backup weights and restores temporary swaps via Hevy webhooks.
+              Automatically refreshes backup weights and restores temporary swaps after you log a
+              workout.
             </p>
           </div>
           <HevyToggle
@@ -508,7 +509,7 @@ export function Settings({
           {webhookStatus.last_event
             ? `Last webhook (${formatWebhookTime(webhookStatus.last_event.received_at)}): ${webhookStatus.last_event.detail}.`
             : webhookStatus.enabled
-              ? "Ready — BusyGym listens for signed workout.created webhooks to refresh backup weights and auto-restore temporary swaps."
+              ? "Ready. BusyGym automatically refreshes backup weights and restores temporary swaps when you finish a workout in Hevy."
               : "Enable auto-update above to refresh your Hevy Pinned Notes automatically after every logged workout."}
         </p>
 

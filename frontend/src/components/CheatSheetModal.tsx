@@ -53,7 +53,7 @@ function buildPlainTextCheatSheet(
   weightUnit: "kg" | "lbs",
   gymProfile: GymEquipmentProfile,
 ): string {
-  const lines: string[] = [`BusyGym Cheat Sheet — ${routine.title}`];
+  const lines: string[] = [`BusyGym Cheat Sheet: ${routine.title}`];
   if (gymProfile.max_dumbbell_kg) {
     const capDisp =
       weightUnit === "lbs"
@@ -77,7 +77,7 @@ function buildPlainTextCheatSheet(
     lines.push("");
   }
 
-  lines.push("Generated with BusyGym for Hevy — https://busygym.harrys-lab.com");
+  lines.push("Generated with BusyGym for Hevy (https://busygym.harrys-lab.com)");
   return lines.join("\n").trim();
 }
 
@@ -92,7 +92,7 @@ function renderCheatSheetCanvas(
   const width = 1080;
   const padX = 64;
   const innerW = width - padX * 2;
-  const exercises = format === "story" ? routine.exercises.slice(0, 7) : routine.exercises;
+  const exercises = format === "story" ? routine.exercises.slice(0, 5) : routine.exercises;
 
   const isDark = theme === "dark";
   const palette = isDark
@@ -156,13 +156,15 @@ function renderCheatSheetCanvas(
     '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
 
   // Brand lockup + badge
+  const badgeText = "BUSYGYM CHEAT SHEET";
+  ctx.font = `700 20px ${fontSans}`;
+  const badgeW = ctx.measureText(badgeText).width + 44;
   ctx.fillStyle = palette.blueSoft;
-  roundRectPath(ctx, padX, 54, 296, 42, 21);
+  roundRectPath(ctx, padX, 54, badgeW, 42, 21);
   ctx.fill();
 
   ctx.fillStyle = palette.blue;
-  ctx.font = `700 20px ${fontSans}`;
-  ctx.fillText("BUSY GYM CHEAT SHEET", padX + 22, 82);
+  ctx.fillText(badgeText, padX + 22, 82);
 
   // Unit & optional gym max pill on top-right
   const metaParts = [weightUnit.toUpperCase()];
@@ -193,7 +195,7 @@ function renderCheatSheetCanvas(
   ctx.fillStyle = palette.secondary;
   ctx.font = `500 24px ${fontSans}`;
   ctx.fillText(
-    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Calibrated backup lifts & weights when stations are taken`,
+    `${routine.exercises.length} exercise${routine.exercises.length === 1 ? "" : "s"} · Backup lifts & weights for when equipment is taken`,
     padX,
     202,
   );
@@ -315,7 +317,7 @@ function renderCheatSheetCanvas(
 
   ctx.fillStyle = palette.secondary;
   ctx.font = `500 22px ${fontSans}`;
-  ctx.fillText("Calibrated from personal Hevy history", padX, footerY);
+  ctx.fillText("Estimated from personal Hevy history", padX, footerY);
 
   const brandUrl = "busygym.harrys-lab.com";
   ctx.font = `700 24px ${fontSans}`;
@@ -398,8 +400,8 @@ export function CheatSheetModal({
       const file = new File([blob], fileName, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
-          title: `BusyGym Cheat Sheet — ${routine.title}`,
-          text: `My calibrated backup swaps for ${routine.title}`,
+          title: `BusyGym Cheat Sheet: ${routine.title}`,
+          text: `Backup swaps for ${routine.title}`,
           files: [file],
         });
       } else {

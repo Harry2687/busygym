@@ -361,12 +361,12 @@ export function RoutineForker({
               <strong className="font-semibold text-[var(--hevy-text)]">
                 no extra routine slots
               </strong>{" "}
-              (built for Hevy Free at 4/4 routines). BusyGym snapshots your original routine first
-              so you can restore it in one tap or automatically after logging your workout.
+              (built for Hevy Free at 4/4 routines). BusyGym saves a copy of your original routine
+              first so you can restore it in one tap or automatically after logging your workout.
             </p>
             {!data.routine_limit_reached && (
               <div className="rounded-xl border border-[var(--hevy-border)] bg-[var(--hevy-inset)] px-3.5 py-2.5 text-[12px] text-[var(--hevy-text-secondary)]">
-                You still have routine slots available —{" "}
+                You still have routine slots available.{" "}
                 <button
                   type="button"
                   onClick={() => setMode("copy")}
@@ -374,7 +374,7 @@ export function RoutineForker({
                 >
                   Save New Copy
                 </button>{" "}
-                keeps your original routine untouched if you prefer zero risk.
+                leaves your original routine completely untouched.
               </div>
             )}
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--hevy-inset)] px-3.5 py-3">

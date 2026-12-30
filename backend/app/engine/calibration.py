@@ -221,7 +221,7 @@ def round_to_equipment_increment(
         is_bilateral_pair=is_bilateral_pair,
         gym_profile=gym_profile,
     )
-    snapped = math.floor((raw + 1e-6) / step) * step if floor_cap else round(raw / step) * step
+    snapped = math.floor((raw + 0.02) / step) * step if floor_cap else round(raw / step) * step
     rounded = max(step, snapped)
     if unit == "lbs":
         return round(rounded, 2), round(rounded / KG_TO_LBS, 2)
@@ -257,7 +257,7 @@ def _apply_dumbbell_max_cap(
         floor_cap=True,
     )
     # Never exceed the exact configured ceiling even if minimum step is larger.
-    if capped_kg > max_total_kg + 1e-6:
+    if capped_kg > max_total_kg + 0.02:
         capped_kg = round(max_total_kg, 2)
         capped_disp = round(
             max_total_kg * KG_TO_LBS if unit == "lbs" else max_total_kg,

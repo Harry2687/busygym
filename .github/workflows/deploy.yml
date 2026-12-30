@@ -104,6 +104,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Run database migrations
+        run: |
+          gcloud run jobs deploy busygym-migrate \
+            --image="${{ steps.meta.outputs.image }}" \
+            --region="${{ env.GCP_REGION }}" \
+            --project="${{ env.GCP_PROJECT_ID }}" \
+            --service-account="busygym-runtime@${{ env.GCP_PROJECT_ID }}.iam.gserviceaccount.com" \
+            --set-env-vars="APP_ENV=production" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:latest" \
+            --command="/app/backend/.venv/bin/alembic" \
+            --args="-c,/app/backend/alembic.ini,upgrade,head" \
+            --max-retries=0 \
+            --task-timeout=5m \
+            --quiet
+          gcloud run jobs execute busygym-migrate \
+            --region="${{ env.GCP_REGION }}" \
+            --project="${{ env.GCP_PROJECT_ID }}" \
+            --wait \
+            --quiet
+
       - name: Deploy revision to Cloud Run
         run: |
           gcloud run deploy ${{ env.CLOUD_RUN_SERVICE }} \
