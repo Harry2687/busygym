@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 PATTERN_COMPATIBILITY: dict[str, set[str]] = {
@@ -41,65 +42,113 @@ CABLE_TITLE_KEYWORDS = (
     "face pull",
     "rope pushdown",
     "triceps pushdown",
+    "triceps pressdown",
     "triceps rope",
     "bayesian",
     "straight arm lat pulldown",
+    "rope straight arm",
+    "single arm lat pulldown",
     "lat pulldown (cable)",
     "seated cable",
 )
 
-COMMERCIAL_STAPLE_KEYWORDS = (
-    "bench press (dumbbell)",
-    "bench press (barbell)",
-    "incline bench press (dumbbell)",
-    "incline bench press (barbell)",
-    "chest press (machine)",
-    "butterfly (pec deck)",
-    "chest fly (dumbbell)",
-    "cable fly",
-    "shoulder press (dumbbell)",
-    "seated shoulder press",
-    "overhead press (barbell)",
-    "overhead press (dumbbell)",
-    "lateral raise (dumbbell)",
-    "lateral raise (cable)",
-    "lateral raise (machine)",
-    "rear delt reverse fly",
-    "face pull",
-    "lat pulldown (cable)",
-    "lat pulldown (machine)",
+BODYWEIGHT_BAR_KEYWORDS = (
     "pull up",
     "chin up",
-    "seated cable row",
-    "dumbbell row",
-    "bent over row (barbell)",
-    "seated row (machine)",
-    "t bar row",
-    "chest supported",
-    "leg press",
-    "hack squat",
-    "squat (barbell)",
-    "goblet squat",
-    "bulgarian split squat",
-    "romanian deadlift (barbell)",
-    "romanian deadlift (dumbbell)",
-    "lying leg curl",
-    "seated leg curl",
-    "leg extension",
-    "standing calf raise (machine)",
-    "standing calf raise (dumbbell)",
-    "seated calf raise",
-    "triceps rope pushdown",
-    "triceps pushdown",
-    "overhead triceps extension",
-    "skullcrusher",
-    "bicep curl (dumbbell)",
-    "bicep curl (barbell)",
-    "bicep curl (cable)",
-    "ez bar biceps curl",
-    "hammer curl",
-    "preacher curl",
-    "incline curl",
+    "chest dip",
+    "triceps dip",
+    "inverted row",
+    "parallel bars",
+    "muscle up",
+)
+
+COMMERCIAL_STAPLE_TITLES: frozenset[str] = frozenset(
+    {
+        "bench press (dumbbell)",
+        "bench press (barbell)",
+        "bench press - close grip (barbell)",
+        "incline bench press (dumbbell)",
+        "incline bench press (barbell)",
+        "incline chest press (machine)",
+        "chest press (machine)",
+        "butterfly (pec deck)",
+        "chest fly (machine)",
+        "chest fly (dumbbell)",
+        "cable fly crossovers",
+        "low cable fly crossovers",
+        "shoulder press (dumbbell)",
+        "seated shoulder press (dumbbell)",
+        "seated shoulder press (machine)",
+        "shoulder press (machine)",
+        "overhead press (barbell)",
+        "overhead press (dumbbell)",
+        "seated overhead press (barbell)",
+        "lateral raise (dumbbell)",
+        "lateral raise (cable)",
+        "lateral raise (machine)",
+        "rear delt reverse fly (dumbbell)",
+        "rear delt reverse fly (cable)",
+        "rear delt reverse fly (machine)",
+        "face pull",
+        "lat pulldown (cable)",
+        "lat pulldown (machine)",
+        "pull up",
+        "chin up",
+        "pullover (dumbbell)",
+        "seated cable row - v grip",
+        "seated cable row - v grip (cable)",
+        "seated cable row - bar grip",
+        "seated cable row - bar wide grip",
+        "dumbbell row",
+        "bent over row (barbell)",
+        "bent over row (dumbbell)",
+        "seated row (machine)",
+        "chest supported incline row (dumbbell)",
+        "chest supported t bar row",
+        "t bar row",
+        "iso-lateral high row (machine)",
+        "leg press (machine)",
+        "hack squat (machine)",
+        "squat (barbell)",
+        "front squat",
+        "goblet squat",
+        "bulgarian split squat (dumbbell)",
+        "lunge (dumbbell)",
+        "reverse lunge (dumbbell)",
+        "romanian deadlift (barbell)",
+        "romanian deadlift (dumbbell)",
+        "lying leg curl (machine)",
+        "seated leg curl (machine)",
+        "standing leg curls",
+        "glute ham raise",
+        "leg extension (machine)",
+        "standing calf raise (machine)",
+        "standing calf raise (dumbbell)",
+        "standing calf raise (barbell)",
+        "seated calf raise",
+        "seated dip machine",
+        "triceps rope pushdown",
+        "triceps pushdown",
+        "overhead triceps extension (cable)",
+        "seated triceps extension (dumbbell)",
+        "triceps extension (dumbbell)",
+        "triceps extension (cable)",
+        "triceps extension (barbell)",
+        "skullcrusher (barbell)",
+        "skullcrusher (dumbbell)",
+        "bicep curl (dumbbell)",
+        "bicep curl (barbell)",
+        "bicep curl (cable)",
+        "ez bar biceps curl",
+        "hammer curl (dumbbell)",
+        "hammer curl (cable)",
+        "preacher curl (machine)",
+        "preacher curl (dumbbell)",
+        "preacher curl (barbell)",
+        "seated incline curl (dumbbell)",
+        "cable crunch",
+        "crunch (machine)",
+    }
 )
 
 NICHE_FALLBACK_KEYWORDS = (
@@ -114,6 +163,7 @@ NICHE_FALLBACK_KEYWORDS = (
     "21s",
     "ring ",
     "floor triceps",
+    "on floor",
     "bench dip",
     "deficit",
     "pause ",
@@ -126,6 +176,16 @@ NICHE_FALLBACK_KEYWORDS = (
     "jack knife",
     "ball ",
     "negative ",
+    "kipping ",
+    "sternum ",
+    "scapular ",
+    "clap ",
+    "kneeling ",
+    "pistol",
+    "jump ",
+    "jumping ",
+    "frog ",
+    "curtsy ",
 )
 
 CORE_GYM_EQUIPMENT = {"barbell", "dumbbell", "machine", "cable"}
@@ -182,14 +242,81 @@ def normalize_equipment(equipment: str) -> str:
 
 
 def infer_effective_equipment(title: str, raw_equipment: str) -> str:
-    """Hevy's API labels cable lifts as 'machine'; infer 'cable' from the exercise title."""
+    """Fix Hevy API equipment labels for cable stations and unassisted bar/dip movements."""
     eq = normalize_equipment(raw_equipment)
     low = (title or "").lower()
-    if eq in {"machine", "other"} and any(k in low for k in CABLE_TITLE_KEYWORDS):
-        return "cable"
     if "(band)" in low or "resistance band" in low:
         return "resistance_band"
+    if eq in {"machine", "other"} and any(k in low for k in CABLE_TITLE_KEYWORDS):
+        return "cable"
+    if (
+        eq == "machine"
+        and "(assisted)" not in low
+        and "machine" not in low
+        and any(k in low for k in BODYWEIGHT_BAR_KEYWORDS)
+    ):
+        return "none"
     return eq
+
+
+def normalize_base_exercise_name(title: str) -> str:
+    """Strip parenthetical equipment/variant tags to identify the core exercise name."""
+    stripped = re.sub(r"\s*\([^)]*\)\s*", " ", (title or "").lower())
+    return " ".join(stripped.split())
+
+
+def _core_station_names(title: str) -> set[str]:
+    """Return normalized station names to detect unilateral/grip variants on the same station."""
+    base = normalize_base_exercise_name(title)
+    base = re.sub(r"\s*-\s*(close grip|wide grip|v grip|bar grip|bar wide grip)\b", "", base)
+    for token in ("reverse grip ", "close grip ", "wide grip "):
+        base = base.replace(token, " ")
+
+    variants = {base}
+    for token in (
+        "single arm ",
+        "one arm ",
+        "unilateral ",
+        " single arm",
+        " single leg",
+        "single leg ",
+        "single ",
+    ):
+        for v in list(variants):
+            if token in v:
+                variants.add(v.replace(token, " "))
+
+    return {" ".join(v.split()).rstrip("s") for v in variants if v.strip()}
+
+
+def _is_overhead_lat_pulldown(info: ExerciseInfo) -> bool:
+    low = info.title.lower()
+    eff_eq = infer_effective_equipment(info.title, info.equipment)
+    return "lat pulldown" in low and "straight arm" not in low and eff_eq != "resistance_band"
+
+
+def is_same_station_conflict(primary: ExerciseInfo, candidate: ExerciseInfo) -> bool:
+    """Return True when primary and candidate share the same physical gym station."""
+    if _is_overhead_lat_pulldown(primary) and _is_overhead_lat_pulldown(candidate):
+        return True
+
+    p_eq = infer_effective_equipment(primary.title, primary.equipment)
+    c_eq = infer_effective_equipment(candidate.title, candidate.equipment)
+
+    # Parallel-bar dips (weighted or unweighted) share the same dip station.
+    if (
+        primary.pattern == "dip"
+        and candidate.pattern == "dip"
+        and p_eq == "none"
+        and c_eq == "none"
+    ):
+        return True
+
+    if p_eq == c_eq and p_eq in {"machine", "cable", "barbell"}:
+        if _core_station_names(primary.title) & _core_station_names(candidate.title):
+            return True
+
+    return False
 
 
 def is_bilateral_dumbbell_pair(title: str, equipment: str) -> bool:
@@ -218,7 +345,7 @@ def classify_movement_pattern(title: str, primary_muscle: str, equipment: str) -
         return "rear_delt"
     if "dip" in low and ("chest" in low or "tricep" in low or muscle in {"chest", "triceps"}):
         return "dip"
-    if "pullover" in low:
+    if "pullover" in low or ("straight arm" in low and "pulldown" in low):
         return "pullover"
     if "incline" in low and any(k in low for k in ("press", "bench")):
         return "incline_press"
@@ -267,7 +394,7 @@ def classify_movement_pattern(title: str, primary_muscle: str, equipment: str) -
         return "vertical_press"
     if any(k in low for k in ("leg extension", "sissy squat")):
         return "knee_extension"
-    if any(k in low for k in ("leg curl", "hamstring curl", "nordic")):
+    if any(k in low for k in ("leg curl", "hamstring curl", "nordic", "glute ham raise")):
         return "knee_flexion"
     if any(k in low for k in ("hip thrust", "glute bridge", "kickback", "abduction")):
         return "glute_thrust"
@@ -364,6 +491,8 @@ def score_backup_candidate(
     *,
     logged_template_ids: set[str],
     prefer_different_equipment: bool = True,
+    routine_sibling_base_names: set[str] | None = None,
+    routine_sibling_patterns: set[str] | None = None,
 ) -> tuple[float, list[str]]:
     """Score a candidate backup against the primary exercise and explain why."""
     if candidate.template_id == primary.template_id:
@@ -372,6 +501,8 @@ def score_backup_candidate(
         candidate.exercise_type in {"duration", "distance_duration"}
         and primary.exercise_type == "weight_reps"
     ):
+        return -1.0, []
+    if is_same_station_conflict(primary, candidate):
         return -1.0, []
 
     score = 0.0
@@ -425,10 +556,26 @@ def score_backup_candidate(
         score -= 22.0
 
     c_low = candidate.title.lower()
-    if any(k in c_low for k in COMMERCIAL_STAPLE_KEYWORDS):
+    if c_low in COMMERCIAL_STAPLE_TITLES:
         score += 14.0
     if not is_logged and any(k in c_low for k in NICHE_FALLBACK_KEYWORDS):
-        score -= 16.0
+        score -= 36.0
+
+    # Match pronated/supinated vertical pulls so standard lat pulldowns prefer Pull Up over Chin Up.
+    if p_pat == "vertical_pull" and c_pat == "vertical_pull":
+        p_supinated = "reverse grip" in primary.title.lower() or "chin up" in primary.title.lower()
+        if p_supinated and c_low == "chin up":
+            score += 2.0
+        elif not p_supinated and c_low == "pull up":
+            score += 2.0
+
+    # Avoid suggesting variants of movements already performed elsewhere in the same routine.
+    if routine_sibling_base_names:
+        c_base = normalize_base_exercise_name(candidate.title)
+        if c_base in routine_sibling_base_names:
+            score -= 45.0
+    if routine_sibling_patterns and c_pat != p_pat and c_pat in routine_sibling_patterns:
+        score -= 18.0
 
     return score, reasons
 
@@ -441,30 +588,44 @@ def rank_backup_candidates(
     logged_template_ids: set[str],
     excluded_ids: set[str] | None = None,
     pinned_ids: list[str] | None = None,
+    routine_sibling_ids: set[str] | None = None,
+    routine_sibling_base_names: set[str] | None = None,
+    routine_sibling_patterns: set[str] | None = None,
     limit: int = 6,
     diversify_top: int = 2,
 ) -> list[tuple[ExerciseInfo, float, list[str]]]:
-    """Rank backup exercises while enforcing equipment diversity in the top picks."""
+    """Rank backup exercises while enforcing equipment diversity and routine deduplication."""
     excluded = excluded_ids or set()
     pinned = pinned_ids or []
+    pinned_set = set(pinned)
+    siblings = (routine_sibling_ids or set()) - pinned_set
     catalog_by_id = {c.template_id: c for c in catalog}
 
-    scored: list[tuple[ExerciseInfo, float, list[str]]] = []
-    for cand in catalog:
-        if cand.template_id == primary.template_id or cand.template_id in excluded:
-            continue
-        eff_eq = infer_effective_equipment(cand.title, cand.equipment)
-        if available_equipment and eff_eq not in available_equipment:
-            continue
-        sc, reasons = score_backup_candidate(
-            primary,
-            cand,
-            logged_template_ids=logged_template_ids,
-        )
-        if sc > 0:
-            scored.append((cand, sc, reasons))
+    def _collect(skip_siblings: bool) -> list[tuple[ExerciseInfo, float, list[str]]]:
+        items: list[tuple[ExerciseInfo, float, list[str]]] = []
+        for cand in catalog:
+            if cand.template_id == primary.template_id or cand.template_id in excluded:
+                continue
+            if skip_siblings and cand.template_id in siblings:
+                continue
+            eff_eq = infer_effective_equipment(cand.title, cand.equipment)
+            if available_equipment and eff_eq not in available_equipment:
+                continue
+            sc, reasons = score_backup_candidate(
+                primary,
+                cand,
+                logged_template_ids=logged_template_ids,
+                routine_sibling_base_names=routine_sibling_base_names,
+                routine_sibling_patterns=routine_sibling_patterns,
+            )
+            if sc > 0:
+                items.append((cand, sc, reasons))
+        items.sort(key=lambda item: (-item[1], item[0].title))
+        return items
 
-    scored.sort(key=lambda item: (-item[1], item[0].title))
+    scored = _collect(skip_siblings=True)
+    if not scored and siblings:
+        scored = _collect(skip_siblings=False)
 
     selected: list[tuple[ExerciseInfo, float, list[str]]] = []
     selected_ids: set[str] = set()
@@ -482,17 +643,25 @@ def rank_backup_candidates(
                 selected_ids.add(pid)
                 used_equipment.add(eff_eq)
 
-    # Fill the top `diversify_top` slots preferring distinct equipment types first.
-    for cand, sc, reasons in scored:
-        if len(selected) >= diversify_top:
+    # Fill the top `diversify_top` slots preferring distinct equipment when scores stay competitive.
+    while len(selected) < diversify_top:
+        remaining = [item for item in scored if item[0].template_id not in selected_ids]
+        if not remaining:
             break
-        if cand.template_id in selected_ids:
-            continue
-        eq = infer_effective_equipment(cand.title, cand.equipment)
-        if eq not in used_equipment:
-            selected.append((cand, sc, reasons))
-            selected_ids.add(cand.template_id)
-            used_equipment.add(eq)
+        best_score = remaining[0][1]
+        pick = next(
+            (
+                item
+                for item in remaining
+                if infer_effective_equipment(item[0].title, item[0].equipment) not in used_equipment
+                and item[1] >= best_score - 35.0
+            ),
+            remaining[0],
+        )
+        cand, sc, reasons = pick
+        selected.append((cand, sc, reasons))
+        selected_ids.add(cand.template_id)
+        used_equipment.add(infer_effective_equipment(cand.title, cand.equipment))
 
     for cand, sc, reasons in scored:
         if len(selected) >= limit:

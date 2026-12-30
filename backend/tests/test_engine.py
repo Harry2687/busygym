@@ -17,7 +17,10 @@ from app.engine.notes import (
 from app.engine.taxonomy import (
     ExerciseInfo,
     classify_movement_pattern,
+    infer_effective_equipment,
     is_per_hand_exercise,
+    is_same_station_conflict,
+    normalize_base_exercise_name,
     rank_backup_candidates,
 )
 
@@ -396,3 +399,185 @@ def test_forker_single_station_swap_keep_backup_selection_and_warmup_rounding():
         kept_template_ids={"bb_bench"},
     )
     assert kept_items[0].replaced is False
+
+
+def test_same_station_and_bodyweight_bar_classification():
+    # Hevy labels unassisted pull-ups and dips as 'machine'; BusyGym maps them to 'none'.
+    assert infer_effective_equipment("Pull Up", "machine") == "none"
+    assert infer_effective_equipment("Chin Up", "machine") == "none"
+    assert infer_effective_equipment("Triceps Dip (Weighted)", "machine") == "none"
+    assert infer_effective_equipment("Pull Up (Assisted)", "machine") == "machine"
+    assert infer_effective_equipment("Seated Dip Machine", "machine") == "machine"
+
+    lat_mach = ExerciseInfo(
+        "lat_mach", "Lat Pulldown (Machine)", "weight_reps", "lats", ("biceps",), "machine"
+    )
+    lat_cable = ExerciseInfo(
+        "lat_cable", "Lat Pulldown (Cable)", "weight_reps", "lats", ("biceps",), "cable"
+    )
+    pull_up = ExerciseInfo("pull_up", "Pull Up", "reps_only", "lats", ("biceps",), "none")
+    neg_pull = ExerciseInfo(
+        "neg_pull", "Negative Pull Up", "bodyweight_weighted", "lats", ("biceps",), "none"
+    )
+    db_row = ExerciseInfo("db_row", "Dumbbell Row", "weight_reps", "lats", ("biceps",), "dumbbell")
+    assert is_same_station_conflict(lat_mach, lat_cable) is True
+
+    ranked_lat = rank_backup_candidates(
+        lat_mach,
+        [lat_mach, lat_cable, pull_up, neg_pull, db_row],
+        available_equipment={"barbell", "dumbbell", "machine", "cable", "none"},
+        logged_template_ids={"lat_cable"},
+        limit=4,
+        diversify_top=2,
+    )
+    top_lat_titles = [c.title for c, _, _ in ranked_lat]
+    assert "Lat Pulldown (Cable)" not in top_lat_titles
+    assert top_lat_titles[0] == "Pull Up"
+    assert top_lat_titles[1] == "Dumbbell Row"
+    assert "Negative Pull Up" not in top_lat_titles[:2]
+
+    dip_w = ExerciseInfo(
+        "dip_w", "Triceps Dip (Weighted)", "bodyweight_weighted", "triceps", ("chest",), "none"
+    )
+    floor_dip = ExerciseInfo("floor_dip", "Floor Triceps Dip", "reps_only", "triceps", (), "none")
+    dip_bw = ExerciseInfo("dip_bw", "Triceps Dip", "reps_only", "triceps", ("chest",), "none")
+    dip_mach = ExerciseInfo(
+        "dip_mach", "Seated Dip Machine", "weight_reps", "triceps", ("chest",), "machine"
+    )
+    oh_ext = ExerciseInfo(
+        "oh_ext", "Overhead Triceps Extension (Cable)", "weight_reps", "triceps", (), "cable"
+    )
+    ranked_dip = rank_backup_candidates(
+        dip_w,
+        [dip_w, floor_dip, dip_bw, dip_mach, oh_ext],
+        available_equipment={"barbell", "dumbbell", "machine", "cable", "none"},
+        logged_template_ids={"oh_ext"},
+        limit=4,
+        diversify_top=2,
+    )
+    top_dip_titles = [c.title for c, _, _ in ranked_dip]
+    assert "Floor Triceps Dip" not in top_dip_titles
+    assert "Triceps Dip" not in top_dip_titles
+    assert top_dip_titles[:2] == ["Seated Dip Machine", "Overhead Triceps Extension (Cable)"]
+
+
+def test_routine_sibling_deduplication_in_ranking_and_forker():
+    catalog = [
+        ExerciseInfo(
+            "bb_squat", "Squat (Barbell)", "weight_reps", "quadriceps", ("glutes",), "barbell"
+        ),
+        ExerciseInfo(
+            "rdl_db",
+            "Romanian Deadlift (Dumbbell)",
+            "weight_reps",
+            "hamstrings",
+            ("glutes",),
+            "dumbbell",
+        ),
+        ExerciseInfo(
+            "rdl_bb",
+            "Romanian Deadlift (Barbell)",
+            "weight_reps",
+            "hamstrings",
+            ("glutes",),
+            "barbell",
+        ),
+        ExerciseInfo(
+            "leg_ext", "Leg Extension (Machine)", "weight_reps", "quadriceps", (), "machine"
+        ),
+        ExerciseInfo(
+            "single_leg_ext", "Single Leg Extensions", "weight_reps", "quadriceps", (), "machine"
+        ),
+        ExerciseInfo(
+            "bss_db",
+            "Bulgarian Split Squat (Dumbbell)",
+            "weight_reps",
+            "quadriceps",
+            ("glutes",),
+            "dumbbell",
+        ),
+        ExerciseInfo(
+            "seated_curl", "Seated Leg Curl (Machine)", "weight_reps", "hamstrings", (), "machine"
+        ),
+        ExerciseInfo(
+            "lying_curl", "Lying Leg Curl (Machine)", "weight_reps", "hamstrings", (), "machine"
+        ),
+        ExerciseInfo(
+            "standing_curl", "Standing Leg Curls", "weight_reps", "hamstrings", (), "machine"
+        ),
+    ]
+    by_id = {c.template_id: c for c in catalog}
+
+    # Lower A has Squat (Barbell), RDL (Dumbbell), Leg Extension, Seated Leg Curl.
+    ext_siblings = {"bb_squat", "rdl_db", "seated_curl"}
+    ranked_ext = rank_backup_candidates(
+        by_id["leg_ext"],
+        catalog,
+        available_equipment={"barbell", "dumbbell", "machine", "cable", "none"},
+        logged_template_ids={"bb_squat"},
+        routine_sibling_ids=ext_siblings,
+        routine_sibling_base_names={
+            normalize_base_exercise_name(by_id[s].title) for s in ext_siblings
+        },
+        routine_sibling_patterns={by_id[s].pattern for s in ext_siblings},
+        limit=4,
+    )
+    ext_titles = [c.title for c, _, _ in ranked_ext]
+    assert "Squat (Barbell)" not in ext_titles
+    assert "Single Leg Extensions" not in ext_titles
+    assert ext_titles[0] == "Bulgarian Split Squat (Dumbbell)"
+
+    curl_siblings = {"bb_squat", "rdl_db", "leg_ext"}
+    ranked_curl = rank_backup_candidates(
+        by_id["seated_curl"],
+        catalog,
+        available_equipment={"barbell", "dumbbell", "machine", "cable", "none"},
+        logged_template_ids={"rdl_db", "lying_curl"},
+        routine_sibling_ids=curl_siblings,
+        routine_sibling_base_names={
+            normalize_base_exercise_name(by_id[s].title) for s in curl_siblings
+        },
+        routine_sibling_patterns={by_id[s].pattern for s in curl_siblings},
+        limit=4,
+    )
+    curl_titles = [c.title for c, _, _ in ranked_curl]
+    assert "Romanian Deadlift (Dumbbell)" not in curl_titles
+    assert curl_titles[:2] == ["Lying Leg Curl (Machine)", "Standing Leg Curls"]
+
+    # Adapt Routine manual single-station swap avoids routine duplicates and picks Lying Leg Curl.
+    _, items, _ = build_forked_routine(
+        routine_title="Lower A",
+        routine_exercises=[
+            {
+                "exercise_template_id": "bb_squat",
+                "rest_seconds": 180,
+                "sets": [{"type": "normal", "reps": 6}],
+            },
+            {
+                "exercise_template_id": "rdl_db",
+                "rest_seconds": 120,
+                "sets": [{"type": "normal", "reps": 10}],
+            },
+            {
+                "exercise_template_id": "leg_ext",
+                "rest_seconds": 75,
+                "sets": [{"type": "normal", "reps": 12}],
+            },
+            {
+                "exercise_template_id": "seated_curl",
+                "rest_seconds": 75,
+                "sets": [{"type": "normal", "reps": 12}],
+            },
+        ],
+        unavailable_equipment=set(),
+        user_available_equipment={"barbell", "dumbbell", "machine", "cable", "none"},
+        catalog=catalog,
+        perf_map={},
+        overrides_by_primary={},
+        unit="kg",
+        swapped_template_ids={"leg_ext", "seated_curl"},
+    )
+    final_ids = [i.final_template_id for i in items]
+    assert len(final_ids) == len(set(final_ids))
+    assert items[2].final_template_id == "bss_db"
+    assert items[3].final_template_id == "lying_curl"

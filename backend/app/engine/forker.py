@@ -11,6 +11,7 @@ from app.engine.calibration import (
 from app.engine.taxonomy import (
     ExerciseInfo,
     infer_effective_equipment,
+    normalize_base_exercise_name,
     normalize_equipment,
     rank_backup_candidates,
 )
@@ -79,10 +80,29 @@ def build_forked_routine(
     forced_keep = kept_template_ids or set()
     chosen_backups = backup_selections or {}
 
+    # Pre-seed used exercises with kept movements so replacements never duplicate the routine.
+    used_template_ids: set[str] = set()
+    used_base_names: set[str] = set()
+    used_patterns: set[str] = set()
+    swap_flags: list[bool] = []
+    for ex in routine_exercises:
+        tid = str(ex.get("exercise_template_id") or "")
+        info = catalog_by_id.get(tid)
+        if not info:
+            swap_flags.append(False)
+            continue
+        orig_eq = infer_effective_equipment(info.title, info.equipment)
+        should_swap = (tid in forced_swap) or (orig_eq in blocked and tid not in forced_keep)
+        swap_flags.append(should_swap)
+        if not should_swap:
+            used_template_ids.add(tid)
+            used_base_names.add(normalize_base_exercise_name(info.title))
+            used_patterns.add(info.pattern)
+
     items: list[ForkedExerciseItem] = []
     hevy_exercises: list[dict[str, Any]] = []
 
-    for ex in routine_exercises:
+    for ex, should_swap in zip(routine_exercises, swap_flags, strict=True):
         tid = str(ex.get("exercise_template_id") or "")
         info = catalog_by_id.get(tid)
         if not info:
@@ -91,8 +111,6 @@ def build_forked_routine(
         orig_eq = infer_effective_equipment(info.title, info.equipment)
         rest_seconds = int(ex.get("rest_seconds") or 90)
         orig_sets = ex.get("sets") or []
-
-        should_swap = (tid in forced_swap) or (orig_eq in blocked and tid not in forced_keep)
 
         if not should_swap:
             cleaned_sets = _sanitize_sets_for_hevy(orig_sets, fallback_weight_kg=None)
@@ -122,11 +140,7 @@ def build_forked_routine(
             )
             continue
 
-        # For single-station manual swaps, prefer equipment different from the taken station.
-        per_ex_blocked = set(blocked)
-        if tid in forced_swap and orig_eq not in per_ex_blocked:
-            per_ex_blocked.add(orig_eq)
-        allowed = user_allowed - per_ex_blocked
+        allowed = user_allowed - blocked
         if not allowed:
             allowed = {"none"}
 
@@ -138,22 +152,12 @@ def build_forked_routine(
             logged_template_ids=logged_ids,
             excluded_ids=set(ov.get("excluded_ids") or []),
             pinned_ids=list(ov.get("pinned_ids") or []),
+            routine_sibling_ids=used_template_ids,
+            routine_sibling_base_names=used_base_names,
+            routine_sibling_patterns=used_patterns,
             limit=4,
             diversify_top=2,
         )
-
-        # Fallback if excluding orig_eq left no candidates (e.g., same-equipment alternate station).
-        if not ranked and tid in forced_swap:
-            ranked = rank_backup_candidates(
-                info,
-                catalog,
-                available_equipment=user_allowed - blocked or {"none"},
-                logged_template_ids=logged_ids,
-                excluded_ids=set(ov.get("excluded_ids") or []),
-                pinned_ids=list(ov.get("pinned_ids") or []),
-                limit=4,
-                diversify_top=2,
-            )
 
         if not ranked:
             cleaned_sets = _sanitize_sets_for_hevy(orig_sets, fallback_weight_kg=None)
@@ -214,6 +218,9 @@ def build_forked_routine(
             calibrated_options[0],
         )
         best_backup = calibrated.backup
+        used_template_ids.add(best_backup.template_id)
+        used_base_names.add(normalize_base_exercise_name(best_backup.title))
+        used_patterns.add(best_backup.pattern)
         final_eq = infer_effective_equipment(best_backup.title, best_backup.equipment)
         alternatives = tuple(
             opt for opt in calibrated_options if opt.backup.template_id != best_backup.template_id

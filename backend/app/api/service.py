@@ -34,6 +34,7 @@ from app.engine.notes import (
 from app.engine.taxonomy import (
     ExerciseInfo,
     infer_effective_equipment,
+    normalize_base_exercise_name,
     normalize_equipment,
     rank_backup_candidates,
 )
@@ -144,11 +145,24 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
 
     routines_rows = session.exec(select(UserRoutine).where(UserRoutine.user_id == user.id)).all()
 
+    # Map each exercise to sibling exercises appearing in the same routine(s).
+    parsed_routines: list[tuple[UserRoutine, list[dict[str, Any]]]] = []
+    co_occurring_ids: dict[str, set[str]] = {}
+    for r in routines_rows:
+        exercises_raw = json.loads(r.exercises_json or "[]")
+        parsed_routines.append((r, exercises_raw))
+        routine_tids = {
+            str(ex.get("exercise_template_id") or "")
+            for ex in exercises_raw
+            if ex.get("exercise_template_id")
+        }
+        for tid in routine_tids:
+            co_occurring_ids.setdefault(tid, set()).update(routine_tids - {tid})
+
     routines_out: list[dict[str, Any]] = []
     diffs_by_template: dict[str, NoteDiff] = {}
 
-    for r in routines_rows:
-        exercises_raw = json.loads(r.exercises_json or "[]")
+    for r, exercises_raw in parsed_routines:
         routine_exercises_out: list[dict[str, Any]] = []
 
         for ex in exercises_raw:
@@ -165,6 +179,10 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
                 )
             lo, hi, rep_label = extract_routine_rep_target(ex)
             ov = overrides_map.get(tid, {})
+            sibling_ids = co_occurring_ids.get(tid, set())
+            sibling_infos = [catalog_by_id[s] for s in sibling_ids if s in catalog_by_id]
+            sibling_base_names = {normalize_base_exercise_name(s.title) for s in sibling_infos}
+            sibling_patterns = {s.pattern for s in sibling_infos}
             ranked = rank_backup_candidates(
                 info,
                 catalog,
@@ -172,6 +190,9 @@ def compute_dashboard_state(session: Session, user: User) -> dict[str, Any]:
                 logged_template_ids=logged_ids,
                 excluded_ids=set(ov.get("excluded_ids") or []),
                 pinned_ids=list(ov.get("pinned_ids") or []),
+                routine_sibling_ids=sibling_ids,
+                routine_sibling_base_names=sibling_base_names,
+                routine_sibling_patterns=sibling_patterns,
                 limit=6,
                 diversify_top=user.max_swaps_per_exercise,
             )
