@@ -2,7 +2,7 @@
 name = "busygym-backend"
 version = "0.2.5"
 description = "BusyGym — strength-calibrated exercise swap companion for Hevy"
-requires-python = ">=3.11"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
@@ -21,6 +21,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright>=1.50.0",
     "pytest>=8.3.3",
     "pytest-asyncio>=0.24.0",
     "ruff>=0.7.0",
@@ -32,17 +33,3 @@ pythonpath = ["."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-
-[tool.ruff]
-line-length = 100
-target-version = "py311"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B"]
-ignore = ["B008", "E501"]
-
-[tool.ty.environment]
-python-version = "3.11"
-
-[tool.ty.src]
-include = ["app", "tests", "alembic"]

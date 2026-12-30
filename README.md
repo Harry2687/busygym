@@ -26,7 +26,7 @@ An independent companion app for Hevy that keeps your training moving when the g
 
 ## Tech Stack
 
-- **Backend:** Python 3.12, FastAPI, SQLModel, Alembic, psycopg 3, Polars, httpx, cryptography (`uv`)
+- **Backend:** Python 3.14, FastAPI, SQLModel, Alembic, psycopg 3, Polars, httpx, cryptography (`uv`)
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (`bun`)
 - **Database:** Neon Serverless Postgres (AWS `us-west-2`) in production; local SQLite in development
 - **Cloud & CI/CD:** Google Cloud Run (`us-west1`, scale-to-zero, `--no-default-url`), Google Cloud Tasks, GCP Secret Manager, Artifact Registry, Cloudflare DNS/Proxy, GitHub Actions (keyless Workload Identity Federation)
@@ -52,9 +52,9 @@ An independent companion app for Hevy that keeps your training moving when the g
 # Backend tests (use a temp DB path to avoid modifying local busygym.db)
 DATABASE_URL=sqlite:////tmp/busygym_pytest.db uv run --directory backend pytest -v
 
-# Backend lint & typecheck
-uv run --directory backend ruff check app tests alembic
-uv run --directory backend ty check
+# Python lint & typecheck (backend + scripts)
+uv run --project backend ruff check .
+uv run --project backend ty check
 
 # Frontend lint, format check, typecheck & production build
 bun run --cwd frontend check

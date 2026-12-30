@@ -1,0 +1,4 @@
+[environment]
+python-version = "3.14"
+python = "backend/.venv"
+root = ["backend"]

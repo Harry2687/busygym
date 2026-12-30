@@ -1,7 +1,7 @@
 """Capture high-resolution mobile and desktop screenshots of BusyGym Demo Mode.
 
 Run via:
-    uv run --with playwright scripts/capture_screenshots.py
+    uv run --project backend scripts/capture_screenshots.py
 """
 
 import argparse
@@ -11,12 +11,23 @@ import sys
 import tempfile
 import time
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from playwright.sync_api import Browser, Playwright, sync_playwright
 
+Theme = Literal["dark", "light"]
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT_DIR = REPO_ROOT / "docs" / "screenshots"
+
+
+@dataclass(frozen=True)
+class CliArgs:
+    out_dir: Path
+    theme: Theme
+    port: int
 
 
 def start_server(temp_db: Path, port: int) -> subprocess.Popen[bytes]:
@@ -77,7 +88,7 @@ def capture_variant(
     width: int,
     height: int,
     scale: int,
-    theme: str,
+    theme: Theme,
     is_mobile: bool,
 ) -> None:
     context = browser.new_context(
@@ -126,9 +137,7 @@ def capture_variant(
     page.wait_for_timeout(300)
     page.screenshot(path=str(out_dir / f"03_adapt_routine_{label}.png"))
 
-    page.locator(
-        "button:visible:has-text('Apply Temporarily to Routine')"
-    ).first.click()
+    page.locator("button:visible:has-text('Apply Temporarily to Routine')").first.click()
     page.wait_for_selector("text=Temporary swap active", timeout=10000)
     page.evaluate("window.scrollTo(0, 0)")
     # Wait for transient toast to auto-dismiss so header and restore banner stay unobstructed.
@@ -138,14 +147,14 @@ def capture_variant(
     context.close()
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Capture BusyGym Demo Mode screenshots."
-    )
+def parse_args() -> CliArgs:
+    parser = argparse.ArgumentParser(description="Capture BusyGym Demo Mode screenshots.")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--theme", choices=("dark", "light"), default="dark")
     parser.add_argument("--port", type=int, default=8765)
-    return parser.parse_args()
+    ns = parser.parse_args()
+    theme: Theme = "light" if ns.theme == "light" else "dark"
+    return CliArgs(out_dir=ns.out_dir, theme=theme, port=ns.port)
 
 
 def main() -> int:
