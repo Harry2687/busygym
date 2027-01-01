@@ -1,4 +1,13 @@
-import { Check, ChevronDown, ChevronUp, Pin, RotateCcw, UploadCloud, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Pin,
+  RefreshCw,
+  RotateCcw,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import {
   api,
@@ -19,11 +28,14 @@ interface DashboardProps {
   gymProfile: GymEquipmentProfile;
   resolvedTheme: ResolvedTheme;
   isDemo: boolean;
+  initialSyncing?: boolean;
+  needsInitialSync?: boolean;
   selectedRoutineId: string;
   onSelectRoutine: (id: string) => void;
   searchQuery: string;
   onClearSearch: () => void;
   onRefresh: () => Promise<void>;
+  onSync?: () => void;
   onOpenHowItWorks: () => void;
   onInspectSwap?: () => void;
   onNoteSynced?: () => void;
@@ -48,11 +60,14 @@ export function Dashboard({
   gymProfile,
   resolvedTheme,
   isDemo,
+  initialSyncing = false,
+  needsInitialSync = false,
   selectedRoutineId,
   onSelectRoutine,
   searchQuery,
   onClearSearch,
   onRefresh,
+  onSync,
   onOpenHowItWorks,
   onInspectSwap,
   onNoteSynced,
@@ -175,14 +190,20 @@ export function Dashboard({
     }
   }
 
-  const syncSummary =
-    changedDiffs.length > 0
-      ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready`
-      : "All pinned notes synced";
-  const mobileSyncSummary =
-    changedDiffs.length > 0
-      ? `${changedDiffs.length} note update${changedDiffs.length === 1 ? "" : "s"} ready`
-      : "All notes synced";
+  const syncSummary = initialSyncing
+    ? "Syncing from Hevy..."
+    : needsInitialSync
+      ? "Initial Hevy sync pending"
+      : changedDiffs.length > 0
+        ? `${changedDiffs.length} pinned note update${changedDiffs.length === 1 ? "" : "s"} ready`
+        : "All pinned notes synced";
+  const mobileSyncSummary = initialSyncing
+    ? "Syncing from Hevy..."
+    : needsInitialSync
+      ? "Sync pending"
+      : changedDiffs.length > 0
+        ? `${changedDiffs.length} note update${changedDiffs.length === 1 ? "" : "s"} ready`
+        : "All notes synced";
 
   return (
     <div className="space-y-5 pb-36 md:pb-10">
@@ -230,16 +251,18 @@ export function Dashboard({
               Cheat Sheet
             </button>
           )}
-          <button
-            type="button"
-            onClick={openSyncModal}
-            disabled={changedDiffs.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
-          >
-            {changedDiffs.length > 0
-              ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"}`
-              : "Synced"}
-          </button>
+          {!needsInitialSync && (
+            <button
+              type="button"
+              onClick={openSyncModal}
+              disabled={changedDiffs.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer disabled:cursor-not-allowed disabled:bg-[var(--hevy-subtle)] disabled:text-[var(--hevy-text-muted)]"
+            >
+              {changedDiffs.length > 0
+                ? `Sync ${changedDiffs.length} Note${changedDiffs.length === 1 ? "" : "s"}`
+                : "Synced"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -292,18 +315,48 @@ export function Dashboard({
       )}
 
       {data.routines.length === 0 ? (
-        <div className="space-y-4">
+        initialSyncing ? (
           <div className="hevy-card rounded-2xl p-8 text-center">
-            <p className="text-[15px] font-semibold text-[var(--hevy-text)]">
-              No saved Hevy routines yet
-            </p>
-            <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
-              Look up backup exercises below, or create a routine in Hevy and refresh to sync Pinned
-              Notes.
+            <div className="inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-[var(--hevy-text)]">
+              <RefreshCw className="h-4 w-4 animate-spin text-[var(--hevy-blue-text)]" />
+              <span>Syncing your Hevy account...</span>
+            </div>
+            <p className="mt-1.5 text-[13px] text-[var(--hevy-text-secondary)]">
+              Loading your routines and workout history from Hevy.
             </p>
           </div>
-          <QuickSwapPanel defaultOpen onToast={onToast} />
-        </div>
+        ) : needsInitialSync ? (
+          <div className="hevy-card rounded-2xl p-8 text-center">
+            <p className="text-[15px] font-semibold text-[var(--hevy-text)]">
+              Could not finish syncing from Hevy
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
+              Retry sync to load your saved routines and workout history.
+            </p>
+            {onSync && (
+              <button
+                type="button"
+                onClick={onSync}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--hevy-blue)] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[var(--hevy-blue-hover)] cursor-pointer"
+              >
+                Retry Sync
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="hevy-card rounded-2xl p-8 text-center">
+              <p className="text-[15px] font-semibold text-[var(--hevy-text)]">
+                No saved Hevy routines yet
+              </p>
+              <p className="mt-1 text-[13px] text-[var(--hevy-text-secondary)]">
+                Look up backup exercises below, or create a routine in Hevy and refresh to sync
+                Pinned Notes.
+              </p>
+            </div>
+            <QuickSwapPanel defaultOpen onToast={onToast} />
+          </div>
+        )
       ) : activeRoutine && visibleExercises.length === 0 ? (
         <div className="space-y-4">
           <div className="hevy-card rounded-2xl p-8 text-center">

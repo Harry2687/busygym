@@ -9,7 +9,7 @@ import {
   StickyNote,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type ActiveSnapshot, api, type DashboardResponse, type MeResponse } from "./api/client";
 import { DemoQuickstartBanner, type DemoTourProgress } from "./components/DemoQuickstartBanner";
 import { BrandMark, ThemeToggleButton, UserAvatar } from "./components/HevyUI";
@@ -64,6 +64,21 @@ export function App() {
     adaptedRoutine: false,
   });
   const [toast, setToast] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
+  const pendingLoginSyncRef = useRef<"full" | "incremental" | null>(
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("sync");
+      return param === "full" || param === "incremental" ? param : null;
+    })(),
+  );
+  const autoSyncStartedRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const urlError = new URLSearchParams(window.location.search).get("error");
 
@@ -100,8 +115,48 @@ export function App() {
   }, [showToast]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("sync")) {
+      params.delete("sync");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
     loadState();
   }, [loadState]);
+
+  useEffect(() => {
+    const currentUser = me?.authenticated ? me.user : null;
+    if (!currentUser || currentUser.is_demo || autoSyncStartedRef.current) return;
+
+    const needsInitialSync = !currentUser.last_synced_at;
+    const loginSyncMode = pendingLoginSyncRef.current;
+    if (!needsInitialSync && !loginSyncMode) return;
+
+    autoSyncStartedRef.current = true;
+    pendingLoginSyncRef.current = null;
+    const runFull = needsInitialSync || loginSyncMode === "full";
+
+    setSyncing(true);
+    api
+      .syncHevy(runFull)
+      .then(() => loadState())
+      .then(() => {
+        if (mountedRef.current && needsInitialSync) {
+          showToast("Synced with Hevy", "success");
+        }
+      })
+      .catch((err) => {
+        if (mountedRef.current) {
+          showToast(err instanceof Error ? err.message : "Sync failed", "error");
+        }
+      })
+      .finally(() => {
+        if (mountedRef.current) {
+          setSyncing(false);
+        }
+      });
+  }, [me, loadState, showToast]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -190,6 +245,8 @@ export function App() {
 
   async function handleLogout() {
     await fetch("/auth/logout", { method: "POST", credentials: "include" });
+    autoSyncStartedRef.current = false;
+    pendingLoginSyncRef.current = null;
     setMe((prev) => (prev ? { ...prev, authenticated: false, user: null } : null));
     setDashboard(null);
     setShowPublicPrivacy(false);
@@ -523,11 +580,14 @@ export function App() {
                 gymProfile={user.gym_profile}
                 resolvedTheme={resolvedTheme}
                 isDemo={user.is_demo}
+                initialSyncing={syncing && !user.last_synced_at}
+                needsInitialSync={!user.is_demo && !user.last_synced_at}
                 selectedRoutineId={selectedRoutineId}
                 onSelectRoutine={setSelectedRoutineId}
                 searchQuery={searchQuery}
                 onClearSearch={() => setSearchQuery("")}
                 onRefresh={loadState}
+                onSync={handleSync}
                 onOpenHowItWorks={() => setShowHowItWorks(true)}
                 onInspectSwap={() =>
                   setDemoTourProgress((prev) =>
