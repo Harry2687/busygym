@@ -292,7 +292,7 @@ def test_cloud_tasks_enqueue_and_oidc_internal_worker(monkeypatch):
         get_settings.cache_clear()
 
 
-def test_oauth_callback_logs_new_user_signup_once(monkeypatch, caplog):
+def test_oauth_callback_redirects_immediately_and_logs_signup_once(monkeypatch, caplog):
     monkeypatch.setenv("HEVY_CLIENT_ID", "cid_123")
     monkeypatch.setenv("HEVY_CLIENT_SECRET", "csec_123")
     get_settings.cache_clear()
@@ -322,11 +322,7 @@ def test_oauth_callback_logs_new_user_signup_once(monkeypatch, caplog):
         async def post(self, *args, **kwargs):
             return _FakeResp()
 
-    async def _fake_sync(_session, _user_id, full=False):
-        return None
-
     monkeypatch.setattr("app.hevy.oauth.httpx.AsyncClient", _FakeAsyncClient)
-    monkeypatch.setattr("app.hevy.oauth.sync_user_account", _fake_sync)
 
     try:
         app = create_app()
@@ -338,11 +334,14 @@ def test_oauth_callback_logs_new_user_signup_once(monkeypatch, caplog):
                     follow_redirects=False,
                 )
             assert r1.status_code == 307
+            assert r1.headers["location"].endswith("/dashboard?sync=full")
+            assert "busygym_session=" in r1.headers.get("set-cookie", "")
             signup_logs = [m for m in caplog.messages if "NEW_HEVY_USER_SIGNUP" in m]
             assert len(signup_logs) == 1
             assert "username=lifter_test" in signup_logs[0]
             assert "total_users=1" in signup_logs[0]
 
+            # Returning callback before first sync still requests full sync without double-logging.
             caplog.clear()
             client.cookies.set("busygym_oauth_state", "state_def")
             with caplog.at_level("INFO", logger="app.hevy.oauth"):
@@ -351,6 +350,165 @@ def test_oauth_callback_logs_new_user_signup_once(monkeypatch, caplog):
                     follow_redirects=False,
                 )
             assert r2.status_code == 307
+            assert r2.headers["location"].endswith("/dashboard?sync=full")
             assert not [m for m in caplog.messages if "NEW_HEVY_USER_SIGNUP" in m]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_sync_releases_db_during_fetch_and_handles_concurrent_syncs(monkeypatch):
+    import asyncio
+    from datetime import timedelta
+
+    from sqlmodel import Session
+
+    from app.db.models import OAuthToken, User, utcnow
+    from app.db.session import engine
+    from app.hevy.client import HevyAPIError
+    from app.hevy.crypto import encrypt_token
+    from app.hevy.sync import sync_user_account
+
+    monkeypatch.setenv("HEVY_CLIENT_ID", "cid_123")
+    monkeypatch.setenv("HEVY_CLIENT_SECRET", "csec_123")
+    get_settings.cache_clear()
+    settings = get_settings()
+
+    user_id = "hevy_u_sync_lock_test"
+    fetch_calls = 0
+    user_write_during_fetch_ok = False
+
+    class _FakeHevyClient:
+        def __init__(self, session, uid, settings=None):
+            self.session = session
+            self.user_id = uid
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_exc):
+            return None
+
+        async def get_user_info(self):
+            nonlocal fetch_calls, user_write_during_fetch_ok
+            fetch_calls += 1
+            await asyncio.sleep(0.03)
+            # Updating the User row on a separate session mid-fetch must not block on locks.
+            with Session(engine) as other_session:
+                u = other_session.get(User, self.user_id)
+                assert u is not None
+                u.updated_at = utcnow()
+                other_session.add(u)
+                other_session.commit()
+                user_write_during_fetch_ok = True
+            return {"weight_unit": "kg", "is_pro": True}
+
+        async def list_exercise_templates(self):
+            return [
+                {
+                    "id": "tpl_1",
+                    "title": "Bench Press (Barbell)",
+                    "type": "weight_reps",
+                    "primary_muscle_group": "chest",
+                    "secondary_muscle_groups": ["triceps"],
+                    "equipment": "barbell",
+                    "is_custom": False,
+                }
+            ]
+
+        async def list_routines(self):
+            return [{"id": "r_1", "title": "Push", "notes": "", "exercises": []}]
+
+        async def list_pinned_notes(self):
+            return []
+
+        async def list_workouts(self, max_pages: int = 25):
+            return [
+                {
+                    "id": "w_1",
+                    "title": "Push",
+                    "start_time": "2026-12-30T10:00:00Z",
+                    "end_time": "2026-12-30T11:00:00Z",
+                    "exercises": [],
+                }
+            ]
+
+        async def list_workout_events(self, since: str):
+            return []
+
+    monkeypatch.setattr("app.hevy.sync.HevyClient", _FakeHevyClient)
+
+    try:
+        app = create_app()
+        with TestClient(app) as client:
+            with Session(engine) as session:
+                session.add(User(id=user_id, username="sync_tester", is_demo=False))
+                session.flush()
+                session.add(
+                    OAuthToken(
+                        user_id=user_id,
+                        access_token=encrypt_token("acc", settings),
+                        refresh_token=encrypt_token("ref", settings),
+                        expires_at=utcnow() + timedelta(hours=1),
+                    )
+                )
+                session.commit()
+
+            async def _run_concurrent():
+                return await asyncio.gather(
+                    sync_user_account(None, user_id, full=True),
+                    sync_user_account(None, user_id, full=True),
+                )
+
+            res1, res2 = asyncio.run(_run_concurrent())
+            assert res1["routines"] == 1 and res1["workouts"] == 1
+            assert res2["routines"] == 1 and res2["workouts"] == 1
+            assert fetch_calls == 2
+            assert user_write_during_fetch_ok is True
+
+            # Verify /auth/callback now redirects returning synced user with sync=incremental.
+            class _FakeTokenResp:
+                status_code = 200
+
+                def json(self):
+                    return {
+                        "user_id": user_id,
+                        "username": "sync_tester",
+                        "access_token": "acc_2",
+                        "refresh_token": "ref_2",
+                        "expires_in": 3600,
+                    }
+
+            class _FakeAsyncClient:
+                def __init__(self, *args, **kwargs):
+                    pass
+
+                async def __aenter__(self):
+                    return self
+
+                async def __aexit__(self, *args):
+                    return False
+
+                async def post(self, *args, **kwargs):
+                    return _FakeTokenResp()
+
+            monkeypatch.setattr("app.hevy.oauth.httpx.AsyncClient", _FakeAsyncClient)
+            client.cookies.set("busygym_oauth_state", "state_inc")
+            r_inc = client.get(
+                "/auth/callback?code=code_inc&state=state_inc",
+                follow_redirects=False,
+            )
+            assert r_inc.status_code == 307
+            assert r_inc.headers["location"].endswith("/dashboard?sync=incremental")
+
+            # Verify POST /api/sync returns 502 cleanly on upstream HevyAPIError.
+            async def _failing_sync(_session, _uid, full=False):
+                raise HevyAPIError(503, "Hevy unavailable")
+
+            monkeypatch.setattr("app.api.routes.sync_user_account", _failing_sync)
+            # Reuse the session cookie set by r_inc
+            client.cookies.update(r_inc.cookies)
+            err_resp = client.post("/api/sync?full=true")
+            assert err_resp.status_code == 502
+            assert "Hevy API error 503" in err_resp.json()["detail"]
     finally:
         get_settings.cache_clear()

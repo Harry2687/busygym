@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from app.config import Settings, get_settings
 from app.db.models import OAuthToken, utcnow
+from app.db.session import engine
 from app.hevy.crypto import decrypt_token, encrypt_token
 
 logger = logging.getLogger(__name__)
@@ -28,40 +29,120 @@ class HevyAPIError(Exception):
         self.message = message
 
 
+def _read_token_snapshot(
+    session: Session | None,
+    user_id: str,
+    settings: Settings,
+    *,
+    expire: bool = False,
+) -> tuple[str, str, Any]:
+    """Read and decrypt the user's OAuth token using a short-lived DB check."""
+    if session is not None:
+        if expire:
+            session.expire_all()
+        token = session.get(OAuthToken, user_id)
+        if not token:
+            raise HevyAPIError(401, "No OAuth token found for user")
+        return (
+            decrypt_token(token.access_token, settings),
+            decrypt_token(token.refresh_token, settings),
+            token.expires_at,
+        )
+
+    with Session(engine) as short_session:
+        token = short_session.get(OAuthToken, user_id)
+        if not token:
+            raise HevyAPIError(401, "No OAuth token found for user")
+        return (
+            decrypt_token(token.access_token, settings),
+            decrypt_token(token.refresh_token, settings),
+            token.expires_at,
+        )
+
+
+def _persist_refreshed_token(
+    session: Session | None,
+    user_id: str,
+    payload: dict[str, Any],
+    settings: Settings,
+) -> str:
+    """Persist rotated OAuth tokens in a short atomic transaction."""
+    new_access = payload["access_token"]
+    enc_access = encrypt_token(new_access, settings)
+    enc_refresh = (
+        encrypt_token(payload["refresh_token"], settings) if payload.get("refresh_token") else None
+    )
+    expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
+
+    def _apply(target: Session) -> None:
+        token = target.get(OAuthToken, user_id)
+        if not token:
+            raise HevyAPIError(401, "No OAuth token found for user")
+        token.access_token = enc_access
+        if enc_refresh is not None:
+            token.refresh_token = enc_refresh
+        token.expires_at = expires_at
+        token.updated_at = utcnow()
+        target.add(token)
+        target.commit()
+
+    if session is not None:
+        _apply(session)
+    else:
+        with Session(engine) as short_session:
+            _apply(short_session)
+    return new_access
+
+
 class HevyClient:
     """Async Hevy REST client with locked single-use token rotation and 429 backoff."""
 
-    def __init__(self, session: Session, user_id: str, settings: Settings | None = None):
+    def __init__(self, session: Session | None, user_id: str, settings: Settings | None = None):
         self.session = session
         self.user_id = user_id
         self.settings = settings or get_settings()
+        self._http: httpx.AsyncClient | None = None
+
+    async def __aenter__(self) -> "HevyClient":
+        self._http = httpx.AsyncClient(timeout=25.0)
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None
+
+    async def _read_token(self, *, expire: bool = False) -> tuple[str, str, Any]:
+        if self.session is not None:
+            return _read_token_snapshot(self.session, self.user_id, self.settings, expire=expire)
+        return await asyncio.to_thread(
+            _read_token_snapshot, None, self.user_id, self.settings, expire=expire
+        )
+
+    async def _save_token(self, payload: dict[str, Any]) -> str:
+        if self.session is not None:
+            return _persist_refreshed_token(self.session, self.user_id, payload, self.settings)
+        return await asyncio.to_thread(
+            _persist_refreshed_token, None, self.user_id, payload, self.settings
+        )
 
     async def _get_valid_access_token(self, force_refresh: bool = False) -> str:
-        token = self.session.get(OAuthToken, self.user_id)
-        if not token:
-            raise HevyAPIError(401, "No OAuth token found for user")
-
+        access_token, _refresh_token, expires_at = await self._read_token()
         now = utcnow()
-        expires_at = token.expires_at
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
 
         if not force_refresh and expires_at > now + timedelta(seconds=90):
-            return decrypt_token(token.access_token, self.settings)
+            return access_token
 
         lock = _get_refresh_lock(self.user_id)
         async with lock:
-            self.session.expire_all()
-            token = self.session.get(OAuthToken, self.user_id)
-            if not token:
-                raise HevyAPIError(401, "No OAuth token found for user")
-            expires_at = token.expires_at
+            access_token, plain_refresh, expires_at = await self._read_token(expire=True)
             if expires_at.tzinfo is None:
                 expires_at = expires_at.replace(tzinfo=UTC)
             if not force_refresh and expires_at > utcnow() + timedelta(seconds=90):
-                return decrypt_token(token.access_token, self.settings)
+                return access_token
 
-            plain_refresh = decrypt_token(token.refresh_token, self.settings)
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(
                     f"{self.settings.hevy_auth_base}/api/token",
@@ -77,16 +158,7 @@ class HevyClient:
             if resp.status_code != 200:
                 raise HevyAPIError(resp.status_code, f"Token refresh failed: {resp.text}")
 
-            payload = resp.json()
-            new_access = payload["access_token"]
-            token.access_token = encrypt_token(new_access, self.settings)
-            if payload.get("refresh_token"):
-                token.refresh_token = encrypt_token(payload["refresh_token"], self.settings)
-            token.expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
-            token.updated_at = utcnow()
-            self.session.add(token)
-            self.session.commit()
-            return new_access
+            return await self._save_token(resp.json())
 
     async def request(
         self,
@@ -105,14 +177,23 @@ class HevyClient:
             )
             headers = {"Authorization": f"Bearer {access_token}"}
 
-            async with httpx.AsyncClient(timeout=25.0) as client:
-                resp = await client.request(
+            if self._http is not None:
+                resp = await self._http.request(
                     method,
                     url,
                     params=params,
                     json=json_body,
                     headers=headers,
                 )
+            else:
+                async with httpx.AsyncClient(timeout=25.0) as client:
+                    resp = await client.request(
+                        method,
+                        url,
+                        params=params,
+                        json=json_body,
+                        headers=headers,
+                    )
 
             if resp.status_code == 401 and not refreshed_once:
                 refreshed_once = True

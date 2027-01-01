@@ -1,7 +1,9 @@
+import asyncio
 import json
 import logging
 import secrets
 from datetime import timedelta
+from typing import Any
 from urllib.parse import urlencode
 
 import httpx
@@ -9,13 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.config import Settings, get_settings
 from app.db.models import DEFAULT_EQUIPMENT, OAuthToken, User, utcnow
-from app.db.session import get_session
+from app.db.session import engine, get_session
 from app.hevy.crypto import encrypt_token
-from app.hevy.sync import sync_user_account
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -85,13 +87,73 @@ def oauth_login(settings: Settings = Depends(get_settings)):
     return redirect
 
 
+def _upsert_oauth_user(
+    payload: dict[str, Any],
+    settings: Settings,
+) -> tuple[str, str, bool, int, bool]:
+    """Create or update User and OAuthToken in a short transaction off the event loop."""
+    user_id = str(payload.get("user_id") or "")
+    expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
+    enc_access = encrypt_token(payload["access_token"], settings)
+    enc_refresh = encrypt_token(payload["refresh_token"], settings)
+
+    def _write() -> tuple[str, str, bool, int, bool]:
+        with Session(engine) as session:
+            user = session.get(User, user_id)
+            is_new_user = user is None
+            if not user:
+                user = User(
+                    id=user_id,
+                    username=payload.get("username") or "hevy_user",
+                    profile_pic=payload.get("profile_pic"),
+                    available_equipment_json=json.dumps(DEFAULT_EQUIPMENT),
+                    is_demo=False,
+                )
+            else:
+                if payload.get("username"):
+                    user.username = payload["username"]
+                if payload.get("profile_pic"):
+                    user.profile_pic = payload["profile_pic"]
+                user.updated_at = utcnow()
+            session.add(user)
+            session.flush()
+
+            token = session.get(OAuthToken, user_id)
+            if not token:
+                token = OAuthToken(
+                    user_id=user_id,
+                    access_token=enc_access,
+                    refresh_token=enc_refresh,
+                    expires_at=expires_at,
+                )
+            else:
+                token.access_token = enc_access
+                token.refresh_token = enc_refresh
+                token.expires_at = expires_at
+                token.updated_at = utcnow()
+            session.add(token)
+            session.commit()
+
+            total_users = 0
+            if is_new_user:
+                total_users = session.exec(
+                    select(func.count()).select_from(User).where(col(User.is_demo).is_(False))
+                ).one()
+            return user.id, user.username, is_new_user, total_users, user.last_synced_at is None
+
+    try:
+        return _write()
+    except IntegrityError:
+        # Handle concurrent first-time callbacks for the same user by retrying as an update.
+        return _write()
+
+
 @router.get("/callback")
 async def oauth_callback(
     request: Request,
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
-    session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ):
     if error:
@@ -126,62 +188,20 @@ async def oauth_callback(
     if not user_id:
         return RedirectResponse(url=f"{settings.frontend_url}/?error=missing_user_id")
 
-    user = session.get(User, user_id)
-    is_new_user = user is None
-    if not user:
-        user = User(
-            id=user_id,
-            username=payload.get("username") or "hevy_user",
-            profile_pic=payload.get("profile_pic"),
-            available_equipment_json=json.dumps(DEFAULT_EQUIPMENT),
-            is_demo=False,
-        )
-    else:
-        if payload.get("username"):
-            user.username = payload["username"]
-        if payload.get("profile_pic"):
-            user.profile_pic = payload["profile_pic"]
-        user.updated_at = utcnow()
-    session.add(user)
-    session.flush()
-
-    token = session.get(OAuthToken, user_id)
-    expires_at = utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))
-    enc_access = encrypt_token(payload["access_token"], settings)
-    enc_refresh = encrypt_token(payload["refresh_token"], settings)
-    if not token:
-        token = OAuthToken(
-            user_id=user_id,
-            access_token=enc_access,
-            refresh_token=enc_refresh,
-            expires_at=expires_at,
-        )
-    else:
-        token.access_token = enc_access
-        token.refresh_token = enc_refresh
-        token.expires_at = expires_at
-        token.updated_at = utcnow()
-    session.add(token)
-    session.commit()
+    user_id, username, is_new_user, total_users, needs_full_sync = await asyncio.to_thread(
+        _upsert_oauth_user, payload, settings
+    )
 
     if is_new_user:
-        total_users = session.exec(
-            select(func.count()).select_from(User).where(col(User.is_demo).is_(False))
-        ).one()
         logger.info(
             "NEW_HEVY_USER_SIGNUP user_id=%s username=%s total_users=%d",
-            user.id,
-            user.username,
+            user_id,
+            username,
             total_users,
         )
 
-    try:
-        await sync_user_account(session, user_id, full=user.last_synced_at is None)
-    except Exception as exc:
-        # Allow user into dashboard even if initial sync encounters a transient API issue.
-        logger.warning("Initial sync failed for %s: %s", user_id, exc)
-
-    redirect = RedirectResponse(url=f"{settings.frontend_url}/dashboard")
+    sync_mode = "full" if needs_full_sync else "incremental"
+    redirect = RedirectResponse(url=f"{settings.frontend_url}/dashboard?sync={sync_mode}")
     redirect.delete_cookie(STATE_COOKIE_NAME)
     redirect.set_cookie(
         SESSION_COOKIE_NAME,

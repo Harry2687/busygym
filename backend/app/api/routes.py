@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -32,7 +33,8 @@ from app.db.models import (
     WebhookEventLog,
     utcnow,
 )
-from app.db.session import get_session
+from app.db.session import engine, get_session
+from app.hevy.client import HevyAPIError
 from app.hevy.oauth import (
     SESSION_COOKIE_NAME,
     SESSION_MAX_AGE,
@@ -175,18 +177,37 @@ def reset_demo(
     return {"ok": True}
 
 
+def _prepare_sync_user(user_id: str) -> bool | None:
+    """Validate user and update demo timestamp in a short session off the event loop."""
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        if not user:
+            return None
+        if user.is_demo:
+            user.last_synced_at = utcnow()
+            session.add(user)
+            session.commit()
+            return True
+        return False
+
+
 @router.post("/sync")
 async def trigger_sync(
+    request: Request,
     full: bool = False,
-    user: User = Depends(require_current_user),
-    session: Session = Depends(get_session),
 ):
-    if user.is_demo:
-        user.last_synced_at = utcnow()
-        session.add(user)
-        session.commit()
+    user_id = read_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    is_demo = await asyncio.to_thread(_prepare_sync_user, user_id)
+    if is_demo is None:
+        raise HTTPException(status_code=401, detail="Session expired")
+    if is_demo:
         return {"ok": True, "demo": True, "counts": {"templates": 43, "routines": 3, "workouts": 6}}
-    counts = await sync_user_account(session, user.id, full=full)
+    try:
+        counts = await sync_user_account(None, user_id, full=full)
+    except HevyAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"ok": True, "demo": False, "counts": counts}
 
 
